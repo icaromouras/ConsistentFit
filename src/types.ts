@@ -56,6 +56,11 @@ export interface Exercicio {
   /** carga da última vez, em texto livre: "20 kg", "placa 5", "12 cada lado" */
   carga?: string;
   cargaEm?: string; // data ISO em que a carga foi anotada
+  /**
+   * Fotos da execução, como data URI já reduzido (ver src/fotos.ts). Ficam no
+   * próprio exercício para irem junto no backup, como a observação e a carga.
+   */
+  fotos?: string[];
 }
 
 export type TemaId = "papel" | "carbono" | "nevoa" | "fita";

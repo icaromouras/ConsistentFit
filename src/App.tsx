@@ -3,6 +3,7 @@ import type { Agendamento, Cores, Dados, DiaInfo, Exercicio, TemaId, Tipo, Trein
 import { FONTE } from "./temas";
 import { TemaCtx, montarCtx } from "./tema-ctx";
 import { VAZIO, carregar, iso, salvar } from "./dados";
+import { MAX_FOTOS } from "./fotos";
 import Mes from "./abas/Mes";
 import Ano from "./abas/Ano";
 import Biblioteca from "./abas/Biblioteca";
@@ -95,6 +96,36 @@ export default function App() {
   const delEx = useCallback((id: string) =>
     setDados((p) => ({ ...p, exercicios: p.exercicios.filter((e) => e.id !== id) })), []);
 
+  /**
+   * Guarda uma foto de execução. Fotos são o único dado do app grande o bastante
+   * para encher o armazenamento do navegador, então aqui a gravação é tentada
+   * ANTES de entrar no estado: se não couber, a foto é recusada com o aviso na
+   * tela e o que já estava salvo continua intacto (um setItem que estoura a cota
+   * não altera o valor anterior). Devolve a mensagem de erro, ou null se entrou.
+   */
+  const addFoto = useCallback((id: string, foto: string): string | null => {
+    const atual = dadosRef.current;
+    const ex = atual.exercicios.find((e) => e.id === id);
+    if (!ex) return "Exercício não encontrado.";
+    if ((ex.fotos?.length ?? 0) >= MAX_FOTOS) return `No máximo ${MAX_FOTOS} fotos por exercício.`;
+
+    const novo: Dados = {
+      ...atual,
+      exercicios: atual.exercicios.map((e) =>
+        e.id === id ? { ...e, fotos: [...(e.fotos ?? []), foto] } : e
+      ),
+    };
+    try {
+      salvar(novo);
+    } catch {
+      return "Sem espaço no navegador para mais fotos. Apague alguma foto antiga para abrir espaço.";
+    }
+    dadosRef.current = novo;
+    setDados(novo);
+    setErro(false);
+    return null;
+  }, []);
+
   const setTema = useCallback((t: TemaId) => setDados((p) => ({ ...p, tema: t })), []);
   const setCor = useCallback((t: Tipo, cor: string | null) => {
     setDados((p) => {
@@ -159,6 +190,21 @@ export default function App() {
         </div>
         <p style={{ ...est.eyebrow, margin: "0 0 16px", fontSize: 10 }}>constância antes de intensidade</p>
 
+        {/* "não salvou" no canto é discreto demais para o caso em que o armazenamento
+            encheu: aí tudo o que for marcado a partir de agora se perde ao fechar */}
+        {erro && (
+          <div
+            role="alert"
+            style={{
+              ...est.card, padding: 12, marginBottom: 16,
+              borderLeft: `3px solid ${C.aero}`, fontSize: 13, lineHeight: 1.5,
+            }}
+          >
+            O navegador não está conseguindo salvar — provavelmente o armazenamento encheu. Apague algumas fotos
+            de execução em <strong>Treinos → Exercícios</strong>; até lá, o que você marcar pode se perder ao fechar o app.
+          </div>
+        )}
+
         <div style={{ display: "flex", gap: 3, background: C.deep, padding: 4, borderRadius: ctx.tema.raioP + 1, marginBottom: 18 }}>
           {([["mes", "Mês"], ["ano", "Ano"], ["treinos", "Treinos"], ["tema", "Tema"], ["dados", "Dados"]] as const).map(([k, l]) => (
             <button key={k} className="tab" style={tab(aba === k)} onClick={() => setAba(k)}>{l}</button>
@@ -178,6 +224,7 @@ export default function App() {
             delAg={delAg}
             addSalvo={addSalvo}
             upEx={upEx}
+            addFoto={addFoto}
             totais={totais}
             hojeIso={hojeIso}
           />
@@ -212,11 +259,12 @@ export default function App() {
                 upSalvo={upSalvo}
                 delSalvo={delSalvo}
                 upEx={upEx}
+                addFoto={addFoto}
                 hoje={dados.dias[hojeIso] || {}}
                 setDia={(patch) => setDia(hojeIso, patch)}
               />
             ) : (
-              <Exercicios exercicios={dados.exercicios} addEx={addEx} upEx={upEx} delEx={delEx} />
+              <Exercicios exercicios={dados.exercicios} addEx={addEx} upEx={upEx} delEx={delEx} addFoto={addFoto} />
             )}
           </>
         )}

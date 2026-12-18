@@ -60,6 +60,7 @@ interface Exercicio   {
   obs?: string;          // dica de execução
   carga?: string;        // "20 kg", "placa 5" — texto livre
   cargaEm?: string;      // "AAAA-MM-DD" em que a carga foi anotada
+  fotos?: string[];      // fotos da execução, data URI JPEG já reduzido (§7.1)
 }
 
 interface Dados {
@@ -309,11 +310,13 @@ ao marcar o primeiro exercício.
   direto neste modo.
 
 **Segurar para ver o exercício:** o marcador `ⓘ` aparece ao lado do nome quando
-o exercício do catálogo **tem observação preenchida**; segurar por ~450ms abre
-uma folha inferior com área, nome, a **última carga com a data** e a explicação.
-A folha abre para **qualquer** exercício do catálogo — sem observação, ela diz
-onde escrever uma, em vez de o gesto morrer sem resposta. Detalhes que fazem o
-gesto funcionar no celular:
+o exercício do catálogo **tem observação escrita ou foto**; segurar por ~450ms
+abre uma folha inferior com área, nome, a **última carga com a data**, a
+explicação e as **fotos da execução** (§7.1), que podem ser adicionadas ali
+mesmo — é na frente do aparelho que dá vontade de registrar o ajuste. A folha
+abre para **qualquer** exercício do catálogo — sem observação, ela diz onde
+escrever uma e convida a guardar uma foto, em vez de o gesto morrer sem
+resposta. Detalhes que fazem o gesto funcionar no celular:
 
 - arrastar mais de ~12px cancela (é rolagem, não um "segurar");
 - toque rápido não faz nada;
@@ -321,9 +324,13 @@ gesto funcionar no celular:
   (`user-select: none`, `-webkit-touch-callout: none`, `onContextMenu` cancelado)
   — senão o navegador dispara a própria interface de seleção;
 - vibre brevemente onde houver suporte (`navigator.vibrate`);
-- `Escape` fecha **primeiro** a folha, depois o modal. O handler de teclado deve
-  ler o estado por `ref`, senão dispara `setState` durante a renderização de
-  outro componente.
+- `Escape` fecha **primeiro** o visor de foto, depois a folha, depois o modal. O
+  handler de teclado da folha deve ler o estado por `ref`, senão dispara
+  `setState` durante a renderização de outro componente; o do visor escuta em
+  **fase de captura** e interrompe a propagação, senão a folha fecharia por
+  baixo dele;
+- a folha guarda o **id** do exercício, não uma cópia: assim ela acompanha uma
+  foto adicionada ali mesmo, em vez de mostrar o estado de quando foi aberta.
 
 O vínculo é **por nome**, não por id: assim uma linha digitada à mão também
 ganha a explicação e a carga, e editar qualquer um dos dois no catálogo atualiza
@@ -410,7 +417,8 @@ a que a área já usa (`Glúteo`). E um exercício que ficou só com o subgrupo,
 nome, é **descartado** ao fechar, como já acontece com o nome vazio.
 
 Um exercício tem **nome**, **observação de execução** (opcional) — é essa
-observação que aparece no "segurar" da tela cheia — e a **carga** (opcional),
+observação que aparece no "segurar" da tela cheia —, **fotos** (§7.1) e a
+**carga** (opcional),
 texto livre (`20 kg`, `placa 5`, `12 cada lado`) com a data em que foi anotada.
 A carga é a memória de quanto se levantou da última vez: ela é a mesma vista e
 editada na tela cheia do treino (§6), e a data se atualiza sozinha a cada
@@ -429,6 +437,46 @@ para o card não sumir embaixo do dedo.
 
 Áreas vazias colapsam (só cabeçalho + `+ novo`); a dica de ajuda aparece uma
 única vez, quando o catálogo inteiro está vazio.
+
+### 7.1 Fotos da execução
+
+Texto corrido não descreve o ajuste de um banco nem o ângulo de uma pegada: o
+exercício guarda até **3 fotos** (`fotos?: string[]`), vistas e adicionadas em
+dois lugares — o cartão de cadastro e a folha de execução do treino (§6). É o
+**mesmo componente** nos dois, para as telas não divergirem.
+
+**A foto é reduzida antes de entrar nos dados** — esta é a regra que sustenta o
+resto. Tudo vive no `localStorage` (poucos megabytes) e é reescrito inteiro a
+cada alteração; uma foto de celular tem 2–5 MB e, em base64, cresce mais um
+terço. Ao escolher o arquivo: desenhe num `canvas` com o lado maior em **1000px**
+e exporte JPEG tentando as qualidades `0.72 → 0.62 → 0.52 → 0.44` até o data URI
+caber em ~130 mil caracteres (~95 KB). Na prática 2 MB viram ~120 KB. Foto de
+execução é **referência, não arquivo**.
+
+**Recuse antes de estragar.** Guardar fotos é a única coisa no app capaz de
+encher o armazenamento, e um `setItem` que estoura a cota deixaria tudo o que o
+usuário marcar depois se perdendo em silêncio. Então a gravação é tentada
+**antes** de a foto entrar no estado: monte o objeto de dados com a foto nova,
+chame `salvar()` dentro de um `try`, e só então aplique o `setState`. Se
+estourar, a foto é recusada com aviso na tela e o que já estava salvo segue
+intacto (um `setItem` que falha não altera o valor anterior). Como isso precisa
+do objeto `Dados` inteiro, o dono do estado expõe
+`addFoto(id, foto): string | null` — mensagem de erro, ou `null` se entrou.
+
+Além disso: o aviso de "não salvou" vira **banner** explicando que o
+armazenamento encheu e o que fazer, e a aba Dados mostra quantas fotos existem e
+quanto ocupam — elas são quase todo o tamanho do backup.
+
+Na interface: miniaturas quadradas com `×` para apagar (com confirmação), um
+ladrilho tracejado `+ foto` que some ao chegar no teto, e um **visor em tela
+cheia** ao tocar na miniatura (setas quando há mais de uma, fecha ao tocar em
+qualquer lugar). O `<input type="file" accept="image/*" multiple>` fica
+escondido; **não** use `capture`, que tiraria a opção de escolher da galeria.
+Na lista do catálogo, quem tem foto ganha uma miniatura de 30px na linha.
+
+As fotos entram no backup como qualquer outro campo. Na importação, só aceite
+`data:image/(jpeg|png|webp);base64,…` — o valor vai direto para um `<img src>`;
+`svg` fica de fora de propósito.
 
 ## 8. Aba Ano
 
@@ -494,7 +542,8 @@ em todo o app: calendário, gráficos, legendas, chips. Mostre uma prévia de
 ## 10. Aba Dados — backup
 
 - Texto explicando com franqueza que **os dados ficam só neste navegador**.
-- Quatro contadores: dias, agendados, salvos, exercícios.
+- Quatro contadores: dias, agendados, salvos, exercícios — e, quando houver,
+  uma linha com **quantas fotos de execução** existem e quanto ocupam (§7.1).
 - **Exportar backup** — baixa `consistentfit-AAAA-MM-DD.json` contendo
   `{ app, versao, exportadoEm, dados }`. Use um `Blob` + link temporário.
 - **Importar backup** — lê o arquivo, **valida**, mostra num `confirm` o que vai
@@ -522,6 +571,9 @@ em todo o app: calendário, gráficos, legendas, chips. Mostre uma prévia de
 - Um agendamento semanal/quinzenal que chegar **sem dias da semana** recebe o
   dia da data de início, senão nunca apareceria no calendário.
 - `metaAno` só é aceito se for número finito positivo.
+- Fotos: só `data:image/(jpeg|png|webp);base64,…`, no máximo 3 por exercício e
+  com um teto de tamanho por foto. O valor vai para um `<img src>` — nunca
+  aceite `javascript:`, `data:text/html` ou `svg`.
 
 ## 11. Instalação como app (PWA leve)
 

@@ -3,6 +3,7 @@ import type { Dados } from "../types";
 import { FONTE } from "../temas";
 import { useTema } from "../tema-ctx";
 import { baixarBackup, lerBackup } from "../dados";
+import { bytesDaFoto, tamanhoLegivel } from "../fotos";
 
 interface Props {
   dados: Dados;
@@ -22,6 +23,11 @@ export default function Ajustes({ dados, importar, apagarTudo }: Props) {
   const totalDias = Object.keys(dados.dias).length;
   const totalAgs = dados.agendamentos.length;
   const totalSalvos = dados.salvos.length;
+  // as fotos são o único dado pesado do app: vale mostrar quanto ocupam
+  const totalFotos = dados.exercicios.reduce((n, e) => n + (e.fotos?.length ?? 0), 0);
+  const bytesFotos = dados.exercicios.reduce(
+    (n, e) => n + (e.fotos ?? []).reduce((m, f) => m + bytesDaFoto(f), 0), 0
+  );
 
   const aoExportar = () => {
     try {
@@ -98,6 +104,16 @@ export default function Ajustes({ dados, importar, apagarTudo }: Props) {
             </div>
           ))}
         </div>
+
+        {totalFotos > 0 && (
+          <p style={{ margin: "0 0 12px", fontSize: 12, lineHeight: 1.55, color: C.soft }}>
+            <span style={{ ...est.num, color: C.ink }}>
+              {plural(totalFotos, "foto de execução", "fotos de execução")}
+            </span>{" "}
+            ocupando cerca de <span style={{ ...est.num, color: C.ink }}>{tamanhoLegivel(bytesFotos)}</span> — elas
+            vão no backup e são quase todo o tamanho dele.
+          </p>
+        )}
 
         <button style={{ ...botao(true), marginBottom: 8 }} onClick={aoExportar}>
           Exportar backup

@@ -28,9 +28,10 @@ interface Props {
   delAg: (id: string) => void;
   addSalvo: (t: TreinoSalvo) => void;
   upEx: (id: string, patch: Partial<Exercicio>) => void;
+  addFoto: (id: string, foto: string) => string | null;
 }
 
-export default function PainelDia({ k, dia, ags, salvos, exercicios, setDia, addAg, upAg, delAg, addSalvo, upEx }: Props) {
+export default function PainelDia({ k, dia, ags, salvos, exercicios, setDia, addAg, upAg, delAg, addSalvo, upEx, addFoto }: Props) {
   const { C, est, chip, tipos, tema } = useTema();
   const data = parseIso(k);
   const raizRef = useRef<HTMLDivElement>(null);
@@ -394,6 +395,8 @@ export default function PainelDia({ k, dia, ags, salvos, exercicios, setDia, add
           feitos={dia.feitos ?? []}
           onFeitos={(nomes) => setDia(k, { feitos: nomes })}
           onCarga={(id, carga) => upEx(id, { carga, cargaEm: carga ? k : undefined })}
+          upEx={upEx}
+          addFoto={addFoto}
         />
       )}
     </div>

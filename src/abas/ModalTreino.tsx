@@ -4,6 +4,7 @@ import { FONTE } from "../temas";
 import { useTema } from "../tema-ctx";
 import { AREAS, rotuloArea, tipoDaArea } from "./Exercicios";
 import { anunciosDeSubgrupo, chaveNome, partesDaLinha, partirSubgrupo, progresso } from "../treino-texto";
+import FotosExercicio from "./FotosExercicio";
 
 interface Props {
   titulo: string;
@@ -18,6 +19,10 @@ interface Props {
   onFeitos?: (nomes: string[]) => void;
   /** grava a carga no catálogo */
   onCarga?: (id: string, carga: string | undefined) => void;
+  /** altera o exercício no catálogo — usado para apagar uma foto da execução */
+  upEx?: (id: string, patch: Partial<Exercicio>) => void;
+  /** guarda uma foto de execução; devolve mensagem de erro, ou null se entrou */
+  addFoto?: (id: string, foto: string) => string | null;
   /** a que dia as marcações pertencem, quando não é óbvio pelo título (ex: "hoje") */
   diaFeitos?: string;
 }
@@ -42,11 +47,11 @@ const DIA_MES = (iso: string) => {
 
 export default function ModalTreino({
   titulo, subtitulo, texto, exercicios = [], onChange, onFechar,
-  feitos, onFeitos, onCarga, diaFeitos,
+  feitos, onFeitos, onCarga, upEx, addFoto, diaFeitos,
 }: Props) {
   const { C, est, tema, cor } = useTema();
   const [editando, setEditando] = useState(!texto.trim());
-  const [detalhe, setDetalhe] = useState<Exercicio | null>(null);
+  const [detalheId, setDetalheId] = useState<string | null>(null);
   const [cargaEdit, setCargaEdit] = useState<string | null>(null); // id do exercício
   const [cargaValor, setCargaValor] = useState("");
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -55,17 +60,21 @@ export default function ModalTreino({
   const marcavel = !!feitos && !!onFeitos;
   const marcados = new Set(feitos ?? []);
 
+  // lido do catálogo a cada render: o exercício muda enquanto a ficha está aberta
+  const detalhe = detalheId ? exercicios.find((e) => e.id === detalheId) ?? null : null;
+  const fotosNaFicha = !!addFoto && !!upEx;
+
   // ref para o handler de teclado ler o estado atual sem re-registrar o listener
-  const detalheRef = useRef(detalhe);
+  const detalheRef = useRef(detalheId);
   useEffect(() => {
-    detalheRef.current = detalhe;
-  }, [detalhe]);
+    detalheRef.current = detalheId;
+  }, [detalheId]);
 
   useEffect(() => {
     const aoTeclar = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       // Escape fecha primeiro a caixa de detalhe; só depois o modal
-      if (detalheRef.current) setDetalhe(null);
+      if (detalheRef.current) setDetalheId(null);
       else onFechar();
     };
     document.addEventListener("keydown", aoTeclar);
@@ -89,7 +98,7 @@ export default function ModalTreino({
     cancelarSegurar();
     inicioRef.current = { x: e.clientX, y: e.clientY };
     timerRef.current = setTimeout(() => {
-      setDetalhe(ex);
+      setDetalheId(ex.id);
       navigator.vibrate?.(15);
       cancelarSegurar();
     }, SEGURAR_MS);
@@ -122,10 +131,11 @@ export default function ModalTreino({
   const linhas = texto.split("\n");
   const subgrupos = anunciosDeSubgrupo(linhas);
   const conta = progresso(texto, feitos ?? []);
-  const temAlgumaObs = !editando && linhas.some((l) => {
-    if (!l.trim().startsWith("-")) return false;
-    return !!acharExercicio(partesDaLinha(l).nome)?.obs?.trim();
-  });
+  /** tem algo para ver ao segurar: observação escrita ou foto da execução */
+  const temDetalhe = (ex: Exercicio | undefined) => !!ex?.obs?.trim() || !!ex?.fotos?.length;
+  const temAlgumDetalhe = !editando && linhas.some(
+    (l) => l.trim().startsWith("-") && temDetalhe(acharExercicio(partesDaLinha(l).nome))
+  );
 
   const visualizacao = (
     <div style={{ flex: 1, minHeight: 0, overflowY: "auto", background: C.panel, border: `1px solid ${C.line}`, borderRadius: tema.raioP + 2, padding: "6px 16px 16px" }}>
@@ -211,7 +221,7 @@ export default function ModalTreino({
                   }}
                 >
                   {visivel}
-                  {ex?.obs?.trim() && (
+                  {temDetalhe(ex) && (
                     <span aria-hidden style={{ ...est.num, fontSize: 10, color: C.soft, marginLeft: 6, border: `1px solid ${C.line}`, borderRadius: "50%", width: 15, height: 15, display: "inline-flex", alignItems: "center", justifyContent: "center", verticalAlign: "2px" }}>
                       i
                     </span>
@@ -379,14 +389,14 @@ export default function ModalTreino({
             : [
                 // marcar é auto-explicativo pela caixinha; a dica cobre o que não é óbvio
                 onCarga ? "toque no peso para anotar a carga" : null,
-                temAlgumaObs ? "segure um exercício com ⓘ para ver como executar" : null,
+                temAlgumDetalhe ? "segure um exercício com ⓘ para ver como executar" : null,
               ].filter(Boolean).join(" · ") || "toque em editar para alterar o treino"}
         </p>
       </div>
 
       {detalhe && (
         <div
-          onClick={() => setDetalhe(null)}
+          onClick={() => setDetalheId(null)}
           style={{
             position: "absolute", inset: 0, zIndex: 10,
             background: "rgba(0,0,0,0.45)",
@@ -423,14 +433,27 @@ export default function ModalTreino({
               </div>
             )}
 
-            {detalhe.obs?.trim()
-              ? <p style={{ margin: 0, fontSize: 15, lineHeight: 1.65, color: C.ink }}>{detalhe.obs}</p>
-              : <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: C.soft }}>
-                  Sem observação de execução. Você pode escrever uma em Treinos → Exercícios.
-                </p>}
+            {detalhe.obs?.trim() ? (
+              <p style={{ margin: 0, fontSize: 15, lineHeight: 1.65, color: C.ink }}>{detalhe.obs}</p>
+            ) : (
+              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: C.soft }}>
+                {detalhe.fotos?.length
+                  ? "Sem observação escrita — a foto abaixo é o lembrete."
+                  : fotosNaFicha
+                    ? "Sem observação de execução. Guarde uma foto aqui mesmo, ou escreva a observação em Treinos → Exercícios."
+                    : "Sem observação de execução. Você pode escrever uma em Treinos → Exercícios."}
+              </p>
+            )}
+
+            {/* a foto entra aqui mesmo: é na frente do aparelho que dá vontade de registrar o ajuste */}
+            {fotosNaFicha && (
+              <div style={{ marginTop: 14 }}>
+                <FotosExercicio ex={detalhe} addFoto={addFoto!} upEx={upEx!} lado={88} />
+              </div>
+            )}
 
             <button
-              onClick={() => setDetalhe(null)}
+              onClick={() => setDetalheId(null)}
               style={{ ...est.ghost, width: "100%", marginTop: 16, padding: "11px" }}
             >
               fechar

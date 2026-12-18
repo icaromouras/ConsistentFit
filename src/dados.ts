@@ -1,4 +1,5 @@
 import type { Agendamento, AreaEx, Cat, Cores, Dados, DiaInfo, Exercicio, Repet, TemaId, Tipo, TreinoSalvo } from "./types";
+import { EH_FOTO, LIMITE_FOTO_CHARS, MAX_FOTOS } from "./fotos";
 
 export const KEY = "consistentfit-v1";
 const KEY_ANTIGA = "treinos-v1";
@@ -212,6 +213,12 @@ export function lerBackup(texto: string): ResultadoImport | null {
         return;
       }
       const carga = typeof e.carga === "string" && e.carga.trim() ? e.carga.slice(0, 60) : undefined;
+      // só entram data URIs de imagem: o valor vai direto para um <img src>
+      const fotos = Array.isArray(e.fotos)
+        ? e.fotos
+            .filter((f): f is string => typeof f === "string" && f.length <= LIMITE_FOTO_CHARS && EH_FOTO.test(f))
+            .slice(0, MAX_FOTOS)
+        : [];
       exercicios.push({
         id: idUnico(e.id),
         area: e.area as AreaEx,
@@ -220,6 +227,7 @@ export function lerBackup(texto: string): ResultadoImport | null {
         carga,
         // a data só faz sentido acompanhando uma carga
         cargaEm: carga && typeof e.cargaEm === "string" && CHAVE_DIA.test(e.cargaEm) ? e.cargaEm : undefined,
+        fotos: fotos.length ? fotos : undefined,
       });
     });
   }

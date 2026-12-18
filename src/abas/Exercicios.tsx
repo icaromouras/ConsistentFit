@@ -7,6 +7,7 @@ import {
   acharTrecho, emOrdem, normalizar, partesDaLinha,
   partirSubgrupo, partirSubgrupoEmEdicao,
 } from "../treino-texto";
+import FotosExercicio from "./FotosExercicio";
 
 const hojeIso = () => {
   const d = new Date();
@@ -149,9 +150,10 @@ interface Props {
   addEx: (e: Exercicio) => void;
   upEx: (id: string, patch: Partial<Exercicio>) => void;
   delEx: (id: string) => void;
+  addFoto: (id: string, foto: string) => string | null;
 }
 
-export default function Exercicios({ exercicios, addEx, upEx, delEx }: Props) {
+export default function Exercicios({ exercicios, addEx, upEx, delEx, addFoto }: Props) {
   const { C, est, cor, tema } = useTema();
   const [editando, setEditando] = useState<string | null>(null);
   const [ancora, setAncora] = useState("");
@@ -330,6 +332,9 @@ export default function Exercicios({ exercicios, addEx, upEx, delEx }: Props) {
             <span style={{ ...est.num, fontSize: 10, color: C.soft, flexShrink: 0 }}>{diaMes(e.cargaEm)}</span>
           )}
         </div>
+        <div style={{ marginBottom: 10 }}>
+          <FotosExercicio ex={e} addFoto={addFoto} upEx={upEx} rotulo />
+        </div>
         <div style={{ display: "flex", gap: 8 }}>
           <button
             style={{ flex: 1, padding: "9px", borderRadius: tema.raioP - 1, border: "none", background: C.ink, color: C.onDark, fontFamily: FONTE.mono, fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", cursor: "pointer" }}
@@ -374,6 +379,13 @@ export default function Exercicios({ exercicios, addEx, upEx, delEx }: Props) {
               {e.carga}
             </span>
           )}
+          {!!e.fotos?.length && (
+            <img
+              src={e.fotos[0]}
+              alt=""
+              style={{ width: 30, height: 30, flexShrink: 0, alignSelf: "center", objectFit: "cover", borderRadius: 4, border: `1px solid ${C.line}` }}
+            />
+          )}
         </span>
         {(e.obs || "").trim() && (
           <span style={{ display: "block", color: C.soft, fontSize: 12, marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
@@ -386,7 +398,7 @@ export default function Exercicios({ exercicios, addEx, upEx, delEx }: Props) {
   return (
     <>
       <p style={{ ...est.eyebrow, marginBottom: 16 }}>
-        Nome, observação de execução e a carga da última vez — use-os para montar o treino do dia
+        Nome, como executar (texto e fotos) e a carga da última vez — use-os para montar o treino do dia
       </p>
 
       {exercicios.length > 0 && (
