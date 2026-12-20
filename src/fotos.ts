@@ -1,27 +1,26 @@
 /**
- * Fotos de execução: a foto escolhida é reduzida e recomprimida antes de entrar
- * nos dados, porque tudo vive no localStorage do navegador — alguns megabytes no
- * total — e é rescrito inteiro a cada alteração. Uma foto de celular tem 2 a 5 MB
- * e, em base64, cresce mais um terço: guardada crua, enche o armazenamento na
- * primeira ou segunda tentativa.
+ * Fotos de execução: a foto escolhida é reduzida e recomprimida antes de ser
+ * guardada (src/fotos-db.ts). Uma foto de celular tem 2 a 5 MB; guardá-la crua
+ * encheria o armazenamento e deixaria o backup gigante.
  *
- * Foto de execução é referência (o ajuste do banco, a pegada, o fim do movimento),
- * não arquivo: 1000 px no lado maior é mais do que a tela do celular mostra.
+ * O teto é generoso de propósito: muita foto de execução é uma ilustração ou
+ * infográfico com texto miúdo, que fica ilegível a 1000 px. 1600 px no lado
+ * maior ainda é leve (algumas centenas de KB) e o texto continua lendo.
  */
 
 /** Teto de fotos por exercício. */
-export const MAX_FOTOS = 3;
+export const MAX_FOTOS = 6;
 
-const LADO_MAX = 1000;
+const LADO_MAX = 1600;
 /** Alvo de tamanho do data URI, em caracteres (≈ 3/4 disso em bytes de JPEG). */
-const ALVO_CHARS = 130_000;
+const ALVO_CHARS = 450_000;
 /** Qualidades tentadas, da melhor para a pior, até caber no alvo. */
-const QUALIDADES = [0.72, 0.62, 0.52, 0.44];
+const QUALIDADES = [0.85, 0.76, 0.66, 0.55];
 
 /** Formatos aceitos de volta na importação de um backup (svg fica de fora de propósito). */
 export const EH_FOTO = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 /** Teto por foto na importação — generoso, só para barrar um registro absurdo. */
-export const LIMITE_FOTO_CHARS = 400_000;
+export const LIMITE_FOTO_CHARS = 1_000_000;
 
 export class ErroFoto extends Error {}
 

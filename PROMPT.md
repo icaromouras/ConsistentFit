@@ -60,7 +60,7 @@ interface Exercicio   {
   obs?: string;          // dica de execução
   carga?: string;        // "20 kg", "placa 5" — texto livre
   cargaEm?: string;      // "AAAA-MM-DD" em que a carga foi anotada
-  fotos?: string[];      // fotos da execução, data URI JPEG já reduzido (§7.1)
+  fotos?: string[];      // ids das fotos da execução no IndexedDB (§7.1)
 }
 
 interface Dados {
@@ -441,42 +441,57 @@ para o card não sumir embaixo do dedo.
 ### 7.1 Fotos da execução
 
 Texto corrido não descreve o ajuste de um banco nem o ângulo de uma pegada: o
-exercício guarda até **3 fotos** (`fotos?: string[]`), vistas e adicionadas em
-dois lugares — o cartão de cadastro e a folha de execução do treino (§6). É o
-**mesmo componente** nos dois, para as telas não divergirem.
+exercício guarda até **6 fotos**, vistas e adicionadas em dois lugares — o
+cartão de cadastro e a folha de execução do treino (§6). É o **mesmo
+componente** nos dois, para as telas não divergirem.
 
-**A foto é reduzida antes de entrar nos dados** — esta é a regra que sustenta o
-resto. Tudo vive no `localStorage` (poucos megabytes) e é reescrito inteiro a
-cada alteração; uma foto de celular tem 2–5 MB e, em base64, cresce mais um
-terço. Ao escolher o arquivo: desenhe num `canvas` com o lado maior em **1000px**
-e exporte JPEG tentando as qualidades `0.72 → 0.62 → 0.52 → 0.44` até o data URI
-caber em ~130 mil caracteres (~95 KB). Na prática 2 MB viram ~120 KB. Foto de
-execução é **referência, não arquivo**.
+**As fotos NÃO moram no `localStorage`.** Esta é a regra que sustenta o resto, e
+foi aprendida do jeito difícil: a primeira versão guardava as fotos como data
+URI dentro do objeto de dados, e uma única foto de qualidade já encheu o
+`localStorage` de um iPhone (o limite é de uns 5 MB para o app inteiro, que é
+rescrito por completo a cada alteração). Elas vão para o **IndexedDB**
+(`consistentfit-fotos`, uma loja `fotos`, chave = id, valor = data URI), e o
+exercício guarda só a **referência**: `fotos?: string[]` é uma lista de ids.
 
-**Recuse antes de estragar.** Guardar fotos é a única coisa no app capaz de
-encher o armazenamento, e um `setItem` que estoura a cota deixaria tudo o que o
-usuário marcar depois se perdendo em silêncio. Então a gravação é tentada
-**antes** de a foto entrar no estado: monte o objeto de dados com a foto nova,
-chame `salvar()` dentro de um `try`, e só então aplique o `setState`. Se
-estourar, a foto é recusada com aviso na tela e o que já estava salvo segue
-intacto (um `setItem` que falha não altera o valor anterior). Como isso precisa
-do objeto `Dados` inteiro, o dono do estado expõe
-`addFoto(id, foto): string | null` — mensagem de erro, ou `null` se entrou.
+- **Gravar antes de referenciar.** `addFoto(id, foto): Promise<string | null>`
+  grava no depósito, **espera a transação completar** e só então põe o id no
+  estado. Estourar a cota aborta a transação (o erro vem de `tx.onabort`); a foto
+  é recusada com aviso e nada fica referenciado. Devolve a mensagem de erro, ou
+  `null` se entrou.
+- **Redução antes de guardar.** Desenhe num `canvas` com o lado maior em
+  **1600px** e exporte JPEG tentando `0.85 → 0.76 → 0.66 → 0.55` até o data URI
+  caber em ~450 mil caracteres. Muita foto de execução é um infográfico com texto
+  miúdo, que a 1000px fica ilegível. Uma foto de celular de 2 MB vira ~400 KB.
+- **Quem apaga o quê.** Apagar uma foto, excluir o exercício, "apagar tudo" e
+  importar um backup removem as fotos do depósito. Na abertura, uma **faxina**
+  varre ids que nenhum exercício referencia (sobra de gravação interrompida) —
+  sem nunca tocar nos ids gravados na sessão corrente, para não apagar uma foto
+  cujo id ainda não chegou ao estado.
+- **Migração.** Uma referência que comece com `data:` é o formato antigo: continua
+  aparecendo normalmente e, na abertura, é gravada no depósito e trocada pelo id
+  (só depois de gravada). Isso também esvazia o `localStorage`.
+- Peça `navigator.storage.persist()` na abertura, para o navegador não despejar
+  o depósito quando faltar espaço.
+- A tela lê o depósito de forma **assíncrona**: o componente de imagem mantém um
+  cache em memória e, até a foto chegar, desenha uma caixa do mesmo tamanho (sem
+  pulo de layout).
 
-Além disso: o aviso de "não salvou" vira **banner** explicando que o
-armazenamento encheu e o que fazer, e a aba Dados mostra quantas fotos existem e
-quanto ocupam — elas são quase todo o tamanho do backup.
+**O backup continua sendo um arquivo só.** Ao exportar, as fotos são lidas do
+depósito e **embutidas** como data URI em `exercicios[].fotos`; ao importar, cada
+data URI é gravada no depósito e vira referência (uma foto que não couber é
+largada e contada, sem derrubar a importação). O formato do arquivo não mudou,
+então backups da versão anterior importam normalmente.
 
 Na interface: miniaturas quadradas com `×` para apagar (com confirmação), um
 ladrilho tracejado `+ foto` que some ao chegar no teto, e um **visor em tela
 cheia** ao tocar na miniatura (setas quando há mais de uma, fecha ao tocar em
 qualquer lugar). O `<input type="file" accept="image/*" multiple>` fica
 escondido; **não** use `capture`, que tiraria a opção de escolher da galeria.
-Na lista do catálogo, quem tem foto ganha uma miniatura de 30px na linha.
+Na lista do catálogo, quem tem foto ganha uma miniatura de 30px na linha. A aba
+Dados mostra quantas fotos existem e quanto ocupam.
 
-As fotos entram no backup como qualquer outro campo. Na importação, só aceite
-`data:image/(jpeg|png|webp);base64,…` — o valor vai direto para um `<img src>`;
-`svg` fica de fora de propósito.
+Na importação, só aceite `data:image/(jpeg|png|webp);base64,…` — o valor acaba num
+`<img src>`; `svg` fica de fora de propósito.
 
 ## 8. Aba Ano
 
@@ -571,7 +586,7 @@ em todo o app: calendário, gráficos, legendas, chips. Mostre uma prévia de
 - Um agendamento semanal/quinzenal que chegar **sem dias da semana** recebe o
   dia da data de início, senão nunca apareceria no calendário.
 - `metaAno` só é aceito se for número finito positivo.
-- Fotos: só `data:image/(jpeg|png|webp);base64,…`, no máximo 3 por exercício e
+- Fotos: só `data:image/(jpeg|png|webp);base64,…`, no máximo 6 por exercício e
   com um teto de tamanho por foto. O valor vai para um `<img src>` — nunca
   aceite `javascript:`, `data:text/html` ou `svg`.
 

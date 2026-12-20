@@ -29,7 +29,7 @@ interface Props {
   upSalvo: (id: string, patch: Partial<TreinoSalvo>) => void;
   delSalvo: (id: string) => void;
   upEx: (id: string, patch: Partial<Exercicio>) => void;
-  addFoto: (id: string, foto: string) => string | null;
+  addFoto: (id: string, foto: string) => Promise<string | null>;
   /** o dia de hoje: seguir um treino guardado marca o que já foi feito hoje */
   hoje: DiaInfo;
   setDia: (patch: Partial<DiaInfo>) => void;

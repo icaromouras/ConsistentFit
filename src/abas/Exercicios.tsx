@@ -8,6 +8,7 @@ import {
   partirSubgrupo, partirSubgrupoEmEdicao,
 } from "../treino-texto";
 import FotosExercicio from "./FotosExercicio";
+import FotoImg from "./FotoImg";
 
 const hojeIso = () => {
   const d = new Date();
@@ -150,7 +151,7 @@ interface Props {
   addEx: (e: Exercicio) => void;
   upEx: (id: string, patch: Partial<Exercicio>) => void;
   delEx: (id: string) => void;
-  addFoto: (id: string, foto: string) => string | null;
+  addFoto: (id: string, foto: string) => Promise<string | null>;
 }
 
 export default function Exercicios({ exercicios, addEx, upEx, delEx, addFoto }: Props) {
@@ -380,9 +381,8 @@ export default function Exercicios({ exercicios, addEx, upEx, delEx, addFoto }: 
             </span>
           )}
           {!!e.fotos?.length && (
-            <img
-              src={e.fotos[0]}
-              alt=""
+            <FotoImg
+              foto={e.fotos[0]}
               style={{ width: 30, height: 30, flexShrink: 0, alignSelf: "center", objectFit: "cover", borderRadius: 4, border: `1px solid ${C.line}` }}
             />
           )}

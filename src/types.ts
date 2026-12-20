@@ -57,8 +57,9 @@ export interface Exercicio {
   carga?: string;
   cargaEm?: string; // data ISO em que a carga foi anotada
   /**
-   * Fotos da execução, como data URI já reduzido (ver src/fotos.ts). Ficam no
-   * próprio exercício para irem junto no backup, como a observação e a carga.
+   * Fotos da execução, por referência: o id de cada foto no IndexedDB (ver
+   * src/fotos-db.ts). Um data URI aqui é o formato antigo, migrado na abertura.
+   * No arquivo de backup as fotos vão embutidas, como data URI.
    */
   fotos?: string[];
 }

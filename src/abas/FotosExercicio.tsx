@@ -3,12 +3,14 @@ import type { Exercicio } from "../types";
 import { FONTE } from "../temas";
 import { useTema } from "../tema-ctx";
 import { MAX_FOTOS, prepararFoto, ErroFoto } from "../fotos";
+import { apagarFotos } from "../fotos-db";
 import { partirSubgrupo } from "../treino-texto";
+import FotoImg from "./FotoImg";
 
 interface Props {
   ex: Exercicio;
   /** grava a foto já reduzida; devolve mensagem de erro, ou null se entrou */
-  addFoto: (id: string, foto: string) => string | null;
+  addFoto: (id: string, foto: string) => Promise<string | null>;
   upEx: (id: string, patch: Partial<Exercicio>) => void;
   /** lado da miniatura em px */
   lado?: number;
@@ -69,10 +71,9 @@ function Visor({
         gap: 14, padding: "max(16px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom))",
       }}
     >
-      <img
-        src={fotos[atual]}
+      <FotoImg
+        foto={fotos[atual]}
         alt={`Execução de ${nome}`}
-        onClick={(e) => e.stopPropagation()}
         style={{ maxWidth: "100%", minHeight: 0, flex: 1, objectFit: "contain", borderRadius: 6 }}
       />
       <div style={{ display: "flex", alignItems: "center", gap: 14, flexShrink: 0 }}>
@@ -120,8 +121,13 @@ export default function FotosExercicio({ ex, addFoto, upEx, lado = 64, rotulo }:
 
     setErro(null);
     setProcessando(true);
+    let n = fotos.length;
     try {
       for (const arquivo of arquivos) {
+        if (n >= MAX_FOTOS) {
+          setErro(`No máximo ${MAX_FOTOS} fotos por exercício.`);
+          break;
+        }
         let foto: string;
         try {
           foto = await prepararFoto(arquivo);
@@ -130,11 +136,12 @@ export default function FotosExercicio({ ex, addFoto, upEx, lado = 64, rotulo }:
           break;
         }
         // o espaço é conferido foto a foto: a recusa vem antes de estragar o que já está salvo
-        const falha = addFoto(ex.id, foto);
+        const falha = await addFoto(ex.id, foto);
         if (falha) {
           setErro(falha);
           break;
         }
+        n++;
       }
     } finally {
       setProcessando(false);
@@ -145,6 +152,7 @@ export default function FotosExercicio({ ex, addFoto, upEx, lado = 64, rotulo }:
     if (!confirm("Apagar esta foto?")) return;
     const resto = fotos.filter((_, n) => n !== i);
     upEx(ex.id, { fotos: resto.length ? resto : undefined });
+    apagarFotos([fotos[i]]).catch(() => {}); // sobra eventual é limpa na próxima abertura
     setErro(null);
   };
 
@@ -164,9 +172,8 @@ export default function FotosExercicio({ ex, addFoto, upEx, lado = 64, rotulo }:
                 border: `1px solid ${C.line}`, background: C.deep,
               }}
             >
-              <img
-                src={f}
-                alt=""
+              <FotoImg
+                foto={f}
                 style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
               />
             </button>

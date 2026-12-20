@@ -18,7 +18,7 @@ interface Props {
   delAg: (id: string) => void;
   addSalvo: (t: TreinoSalvo) => void;
   upEx: (id: string, patch: Partial<Exercicio>) => void;
-  addFoto: (id: string, foto: string) => string | null;
+  addFoto: (id: string, foto: string) => Promise<string | null>;
   totais: { f: number; c: number; a: number; dias: number };
   hojeIso: string;
 }

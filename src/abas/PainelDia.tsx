@@ -28,7 +28,7 @@ interface Props {
   delAg: (id: string) => void;
   addSalvo: (t: TreinoSalvo) => void;
   upEx: (id: string, patch: Partial<Exercicio>) => void;
-  addFoto: (id: string, foto: string) => string | null;
+  addFoto: (id: string, foto: string) => Promise<string | null>;
 }
 
 export default function PainelDia({ k, dia, ags, salvos, exercicios, setDia, addAg, upAg, delAg, addSalvo, upEx, addFoto }: Props) {

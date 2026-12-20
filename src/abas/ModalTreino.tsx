@@ -22,7 +22,7 @@ interface Props {
   /** altera o exercício no catálogo — usado para apagar uma foto da execução */
   upEx?: (id: string, patch: Partial<Exercicio>) => void;
   /** guarda uma foto de execução; devolve mensagem de erro, ou null se entrou */
-  addFoto?: (id: string, foto: string) => string | null;
+  addFoto?: (id: string, foto: string) => Promise<string | null>;
   /** a que dia as marcações pertencem, quando não é óbvio pelo título (ex: "hoje") */
   diaFeitos?: string;
 }

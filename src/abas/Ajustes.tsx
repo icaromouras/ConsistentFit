@@ -1,13 +1,15 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Dados } from "../types";
 import { FONTE } from "../temas";
 import { useTema } from "../tema-ctx";
 import { baixarBackup, lerBackup } from "../dados";
-import { bytesDaFoto, tamanhoLegivel } from "../fotos";
+import { tamanhoLegivel } from "../fotos";
+import { embutirFotos, tamanhoDasFotos } from "../fotos-db";
 
 interface Props {
   dados: Dados;
-  importar: (d: Dados) => void;
+  /** aplica os dados importados; devolve quantas fotos do arquivo não couberam */
+  importar: (d: Dados) => Promise<number>;
   apagarTudo: () => void;
 }
 
@@ -24,14 +26,22 @@ export default function Ajustes({ dados, importar, apagarTudo }: Props) {
   const totalAgs = dados.agendamentos.length;
   const totalSalvos = dados.salvos.length;
   // as fotos são o único dado pesado do app: vale mostrar quanto ocupam
-  const totalFotos = dados.exercicios.reduce((n, e) => n + (e.fotos?.length ?? 0), 0);
-  const bytesFotos = dados.exercicios.reduce(
-    (n, e) => n + (e.fotos ?? []).reduce((m, f) => m + bytesDaFoto(f), 0), 0
-  );
+  const refsFotos = dados.exercicios.flatMap((e) => e.fotos ?? []);
+  const totalFotos = refsFotos.length;
+  const [bytesFotos, setBytesFotos] = useState(0);
+  const chaveFotos = refsFotos.join("|");
+  useEffect(() => {
+    let vivo = true;
+    tamanhoDasFotos(chaveFotos ? chaveFotos.split("|") : []).then((b) => vivo && setBytesFotos(b)).catch(() => {});
+    return () => {
+      vivo = false;
+    };
+  }, [chaveFotos]);
 
-  const aoExportar = () => {
+  const aoExportar = async () => {
     try {
-      baixarBackup(dados);
+      // no app as fotos ficam num depósito à parte; no arquivo vão embutidas
+      baixarBackup(await embutirFotos(dados));
       setAviso({ tipo: "ok", texto: "Backup gerado. Guarde o arquivo fora do celular (e-mail, Drive, iCloud)." });
     } catch {
       setAviso({ tipo: "erro", texto: "Não foi possível gerar o arquivo de backup." });
@@ -61,10 +71,16 @@ export default function Ajustes({ dados, importar, apagarTudo }: Props) {
     const atual = `${plural(totalDias, "dia", "dias")}, ${plural(totalAgs, "agendamento", "agendamentos")} e ${plural(totalSalvos, "treino salvo", "treinos salvos")}`;
     if (!confirm(`Importar ${novo}?\n\nIsso substitui tudo o que está no app agora (${atual}) e não dá para desfazer.`)) return;
 
-    importar(r.dados);
+    let perdidas = 0;
+    try {
+      perdidas = await importar(r.dados);
+    } catch {
+      setAviso({ tipo: "erro", texto: "Não foi possível importar o backup. Nada foi alterado." });
+      return;
+    }
     setAviso({
       tipo: "ok",
-      texto: `Backup importado: ${novo}.${r.descartados > 0 ? ` ${plural(r.descartados, "registro inválido foi ignorado", "registros inválidos foram ignorados")}.` : ""}`,
+      texto: `Backup importado: ${novo}.${r.descartados > 0 ? ` ${plural(r.descartados, "registro inválido foi ignorado", "registros inválidos foram ignorados")}.` : ""}${perdidas > 0 ? ` ${plural(perdidas, "foto não coube no navegador e ficou de fora", "fotos não couberam no navegador e ficaram de fora")}.` : ""}`,
     });
   };
 

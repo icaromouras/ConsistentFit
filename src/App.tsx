@@ -4,6 +4,10 @@ import { FONTE } from "./temas";
 import { TemaCtx, montarCtx } from "./tema-ctx";
 import { VAZIO, carregar, iso, salvar } from "./dados";
 import { MAX_FOTOS } from "./fotos";
+import {
+  apagarFotos, coletarLixo, ehDataUri, guardarFoto, internalizarFotos,
+  limparFotos, mensagemDeFalha, novoIdFoto,
+} from "./fotos-db";
 import Mes from "./abas/Mes";
 import Ano from "./abas/Ano";
 import Biblioteca from "./abas/Biblioteca";
@@ -93,37 +97,70 @@ export default function App() {
     setDados((p) => ({ ...p, exercicios: [...p.exercicios, e] })), []);
   const upEx = useCallback((id: string, patch: Partial<Exercicio>) =>
     setDados((p) => ({ ...p, exercicios: p.exercicios.map((e) => (e.id === id ? { ...e, ...patch } : e)) })), []);
-  const delEx = useCallback((id: string) =>
-    setDados((p) => ({ ...p, exercicios: p.exercicios.filter((e) => e.id !== id) })), []);
+  const delEx = useCallback((id: string) => {
+    // as fotos do exercício vão junto, senão sobrariam ocupando espaço sem dono
+    const fotos = dadosRef.current.exercicios.find((e) => e.id === id)?.fotos;
+    if (fotos?.length) apagarFotos(fotos).catch(() => {});
+    setDados((p) => ({ ...p, exercicios: p.exercicios.filter((e) => e.id !== id) }));
+  }, []);
 
   /**
-   * Guarda uma foto de execução. Fotos são o único dado do app grande o bastante
-   * para encher o armazenamento do navegador, então aqui a gravação é tentada
-   * ANTES de entrar no estado: se não couber, a foto é recusada com o aviso na
-   * tela e o que já estava salvo continua intacto (um setItem que estoura a cota
-   * não altera o valor anterior). Devolve a mensagem de erro, ou null se entrou.
+   * Guarda uma foto de execução no depósito de fotos (IndexedDB) e põe a
+   * referência no exercício. A foto é gravada ANTES de entrar no estado: se não
+   * couber, é recusada com aviso e nada muda. Devolve a mensagem de erro, ou
+   * null se entrou.
    */
-  const addFoto = useCallback((id: string, foto: string): string | null => {
-    const atual = dadosRef.current;
-    const ex = atual.exercicios.find((e) => e.id === id);
+  const addFoto = useCallback(async (id: string, foto: string): Promise<string | null> => {
+    const ex = dadosRef.current.exercicios.find((e) => e.id === id);
     if (!ex) return "Exercício não encontrado.";
     if ((ex.fotos?.length ?? 0) >= MAX_FOTOS) return `No máximo ${MAX_FOTOS} fotos por exercício.`;
 
-    const novo: Dados = {
-      ...atual,
-      exercicios: atual.exercicios.map((e) =>
-        e.id === id ? { ...e, fotos: [...(e.fotos ?? []), foto] } : e
-      ),
-    };
+    const ref = novoIdFoto();
     try {
-      salvar(novo);
-    } catch {
-      return "Sem espaço no navegador para mais fotos. Apague alguma foto antiga para abrir espaço.";
+      await guardarFoto(ref, foto);
+    } catch (err) {
+      return mensagemDeFalha(err);
     }
-    dadosRef.current = novo;
-    setDados(novo);
-    setErro(false);
+    setDados((p) => ({
+      ...p,
+      exercicios: p.exercicios.map((e) => (e.id === id ? { ...e, fotos: [...(e.fotos ?? []), ref] } : e)),
+    }));
     return null;
+  }, []);
+
+  /**
+   * Na abertura: pede ao navegador que não apague os dados do app quando faltar
+   * espaço, move para o depósito as fotos que o app antigo guardava dentro do
+   * localStorage (era isso que o enchia) e varre sobras sem dono.
+   */
+  useEffect(() => {
+    navigator.storage?.persist?.().catch(() => {});
+    (async () => {
+      try {
+        const novas = new Map<string, string>(); // data URI antigo -> id no depósito
+        const antigas = [...new Set(dadosRef.current.exercicios.flatMap((e) => e.fotos ?? []).filter(ehDataUri))];
+        for (const d of antigas) {
+          const ref = novoIdFoto();
+          await guardarFoto(ref, d); // só troca no estado depois de gravada
+          novas.set(d, ref);
+        }
+        if (novas.size) {
+          setDados((p) => ({
+            ...p,
+            exercicios: p.exercicios.map((e) =>
+              e.fotos?.some((f) => novas.has(f)) ? { ...e, fotos: e.fotos.map((f) => novas.get(f) ?? f) } : e
+            ),
+          }));
+        }
+        const referenciadas = new Set([
+          ...dadosRef.current.exercicios.flatMap((e) => e.fotos ?? []).filter((f) => !ehDataUri(f)),
+          ...novas.values(),
+        ]);
+        await coletarLixo(referenciadas);
+      } catch {
+        // sem IndexedDB: as fotos antigas seguem aparecendo pelo próprio data URI
+      }
+    })();
   }, []);
 
   const setTema = useCallback((t: TemaId) => setDados((p) => ({ ...p, tema: t })), []);
@@ -200,8 +237,8 @@ export default function App() {
               borderLeft: `3px solid ${C.aero}`, fontSize: 13, lineHeight: 1.5,
             }}
           >
-            O navegador não está conseguindo salvar — provavelmente o armazenamento encheu. Apague algumas fotos
-            de execução em <strong>Treinos → Exercícios</strong>; até lá, o que você marcar pode se perder ao fechar o app.
+            O navegador não está conseguindo salvar os dados do app. Exporte um backup em <strong>Dados</strong> agora;
+            até isso se resolver, o que você marcar pode se perder ao fechar o app.
           </div>
         )}
 
@@ -276,12 +313,19 @@ export default function App() {
         {aba === "dados" && (
           <Ajustes
             dados={dados}
-            importar={(d) => {
+            importar={async (d) => {
+              // as fotos do arquivo vão para o depósito antes de os dados trocarem
+              const { dados: novo, perdidas } = await internalizarFotos(d);
+              const antigas = dadosRef.current.exercicios.flatMap((e) => e.fotos ?? []);
               setSel(null);
-              setDados(d);
+              setDados(novo);
+              // as fotos de antes ficaram sem dono: libera o espaço delas
+              apagarFotos(antigas).catch(() => {});
+              return perdidas;
             }}
             apagarTudo={() => {
               setSel(null);
+              limparFotos().catch(() => {});
               // preferências de aparência não são dados de treino: sobrevivem ao "apagar tudo"
               setDados((p) => ({ ...VAZIO, tema: p.tema, cores: p.cores }));
             }}
