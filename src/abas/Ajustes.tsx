@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import type { Dados } from "../types";
 import { FONTE } from "../temas";
 import { useTema } from "../tema-ctx";
-import { baixarBackup, lerBackup } from "../dados";
+import { baixarBackup, lerBackup, treinou } from "../dados";
 import { tamanhoLegivel } from "../fotos";
-import { embutirFotos, tamanhoDasFotos } from "../fotos-db";
+import { embutirFotos, fotosDe, tamanhoDasFotos } from "../fotos-db";
 
 interface Props {
   dados: Dados;
@@ -17,16 +17,22 @@ type Aviso = { tipo: "ok" | "erro"; texto: string } | null;
 
 const plural = (n: number, sing: string, plur: string) => `${n} ${n === 1 ? sing : plur}`;
 
+const descrever = (r: { dias: number; agendamentos: number; salvos: number; exercicios: number }) =>
+  `${plural(r.dias, "dia treinado", "dias treinados")}, ${plural(r.agendamentos, "treino agendado", "treinos agendados")}, ${plural(r.salvos, "treino salvo", "treinos salvos")} e ${plural(r.exercicios, "exercício", "exercícios")}`;
+
 export default function Ajustes({ dados, importar, apagarTudo }: Props) {
   const { C, est, tema } = useTema();
   const inputRef = useRef<HTMLInputElement>(null);
   const [aviso, setAviso] = useState<Aviso>(null);
 
-  const totalDias = Object.keys(dados.dias).length;
-  const totalAgs = dados.agendamentos.length;
-  const totalSalvos = dados.salvos.length;
+  const atual = {
+    dias: Object.values(dados.dias).filter(treinou).length,
+    agendamentos: dados.agendamentos.length,
+    salvos: dados.salvos.length,
+    exercicios: dados.exercicios.length,
+  };
   // as fotos são o único dado pesado do app: vale mostrar quanto ocupam
-  const refsFotos = dados.exercicios.flatMap((e) => e.fotos ?? []);
+  const refsFotos = fotosDe(dados);
   const totalFotos = refsFotos.length;
   const [bytesFotos, setBytesFotos] = useState(0);
   const chaveFotos = refsFotos.join("|");
@@ -41,8 +47,11 @@ export default function Ajustes({ dados, importar, apagarTudo }: Props) {
   const aoExportar = async () => {
     try {
       // no app as fotos ficam num depósito à parte; no arquivo vão embutidas
-      baixarBackup(await embutirFotos(dados));
-      setAviso({ tipo: "ok", texto: "Backup gerado. Guarde o arquivo fora do celular (e-mail, Drive, iCloud)." });
+      const { dados: comFotos, faltaram } = await embutirFotos(dados);
+      baixarBackup(comFotos);
+      setAviso(faltaram > 0
+        ? { tipo: "erro", texto: `Backup gerado, mas ${plural(faltaram, "foto não pôde ser lida e ficou", "fotos não puderam ser lidas e ficaram")} de fora. Feche o app, abra de novo e exporte outra vez.` }
+        : { tipo: "ok", texto: "Backup gerado. Guarde o arquivo fora do celular (e-mail, Drive, iCloud)." });
     } catch {
       setAviso({ tipo: "erro", texto: "Não foi possível gerar o arquivo de backup." });
     }
@@ -67,9 +76,8 @@ export default function Ajustes({ dados, importar, apagarTudo }: Props) {
       return;
     }
 
-    const novo = `${plural(r.resumo.dias, "dia treinado", "dias treinados")}, ${plural(r.resumo.agendamentos, "agendamento", "agendamentos")} e ${plural(r.resumo.salvos, "treino salvo", "treinos salvos")}`;
-    const atual = `${plural(totalDias, "dia", "dias")}, ${plural(totalAgs, "agendamento", "agendamentos")} e ${plural(totalSalvos, "treino salvo", "treinos salvos")}`;
-    if (!confirm(`Importar ${novo}?\n\nIsso substitui tudo o que está no app agora (${atual}) e não dá para desfazer.`)) return;
+    const novo = descrever(r.resumo);
+    if (!confirm(`Importar ${novo}?\n\nIsso substitui tudo o que está no app agora (${descrever(atual)}) e não dá para desfazer.`)) return;
 
     let perdidas = 0;
     try {
@@ -109,10 +117,10 @@ export default function Ajustes({ dados, importar, apagarTudo }: Props) {
       <div style={{ ...est.card, marginBottom: 14 }}>
         <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
           {[
-            ["Dias", totalDias],
-            ["Agendados", totalAgs],
-            ["Salvos", totalSalvos],
-            ["Exercícios", dados.exercicios.length],
+            ["Dias", atual.dias],
+            ["Agendados", atual.agendamentos],
+            ["Salvos", atual.salvos],
+            ["Exercícios", atual.exercicios],
           ].map(([rot, n]) => (
             <div key={rot as string} style={{ flex: 1 }}>
               <div style={{ ...est.num, fontSize: 20 }}>{n}</div>
@@ -171,7 +179,7 @@ export default function Ajustes({ dados, importar, apagarTudo }: Props) {
       <div style={{ borderTop: `1px solid ${C.line}`, paddingTop: 20 }}>
         <button
           onClick={() => {
-            if (confirm("Apagar TODOS os dados do app (treinos, agendamentos, biblioteca e metas)?")) {
+            if (confirm("Apagar TODOS os dados do app (dias treinados, treinos, exercícios, fotos e metas)?\n\nNão dá para desfazer.")) {
               apagarTudo();
               setAviso({ tipo: "ok", texto: "Tudo apagado. O app voltou ao estado inicial." });
             }

@@ -1,9 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Exercicio } from "../types";
-import { FONTE } from "../temas";
+import { FONTE, diaMes } from "../temas";
 import { useTema } from "../tema-ctx";
-import { AREAS, rotuloArea, tipoDaArea } from "./Exercicios";
-import { anunciosDeSubgrupo, chaveNome, partesDaLinha, partirSubgrupo, progresso } from "../treino-texto";
+import { areaDaLinha, rotuloArea, tipoDaArea } from "../areas";
+import {
+  anunciosDeSubgrupo, chaveNome, ehItem, ehLinhaCabecalho, indiceDoCatalogo, nomesDoTreino,
+  partesDaLinha, partirSubgrupo, progresso,
+} from "../treino-texto";
+import { useAoSair } from "../ganchos";
 import FotosExercicio from "./FotosExercicio";
 
 interface Props {
@@ -30,21 +34,6 @@ interface Props {
 const SEGURAR_MS = 450;
 const TOLERANCIA_PX = 12; // arrastar mais que isso é rolagem, não "segurar"
 
-const areaDaLinha = (linha: string) =>
-  AREAS.find((a) => linha.trim().toUpperCase() === a.rot.toUpperCase());
-
-// linha toda em maiúsculas (sem ser item de lista) também vira título na visualização
-const ehTituloGenerico = (linha: string) => {
-  const t = linha.trim();
-  return t.length >= 2 && t.length <= 40 && !t.startsWith("-") && /\p{Lu}/u.test(t) && !/\p{Ll}/u.test(t);
-};
-
-const DIA_MES = (iso: string) => {
-  const [, m, d] = iso.split("-");
-  const meses = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
-  return `${Number(d)}/${meses[Number(m) - 1]}`;
-};
-
 export default function ModalTreino({
   titulo, subtitulo, texto, exercicios = [], onChange, onFechar,
   feitos, onFeitos, onCarga, upEx, addFoto, diaFeitos,
@@ -52,10 +41,10 @@ export default function ModalTreino({
   const { C, est, tema, cor } = useTema();
   const [editando, setEditando] = useState(!texto.trim());
   const [detalheId, setDetalheId] = useState<string | null>(null);
-  const [cargaEdit, setCargaEdit] = useState<string | null>(null); // id do exercício
-  const [cargaValor, setCargaValor] = useState("");
+  const [cargaEdit, setCargaEdit] = useState<{ id: string; valor: string } | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inicioRef = useRef<{ x: number; y: number } | null>(null);
+  const segurou = useRef(false); // este toque já abriu a ficha: soltar o dedo não conta como outro
 
   const marcavel = !!feitos && !!onFeitos;
   const marcados = new Set(feitos ?? []);
@@ -98,6 +87,7 @@ export default function ModalTreino({
     cancelarSegurar();
     inicioRef.current = { x: e.clientX, y: e.clientY };
     timerRef.current = setTimeout(() => {
+      segurou.current = true;
       setDetalheId(ex.id);
       navigator.vibrate?.(15);
       cancelarSegurar();
@@ -108,23 +98,38 @@ export default function ModalTreino({
     if (ini && Math.hypot(e.clientX - ini.x, e.clientY - ini.y) > TOLERANCIA_PX) cancelarSegurar();
   };
 
-  const acharExercicio = (nome: string): Exercicio | undefined =>
-    exercicios.find((ex) => chaveNome(ex.nome) === chaveNome(nome));
+  const acharExercicio = useMemo(() => indiceDoCatalogo(exercicios), [exercicios]);
 
   const alternarFeito = (nome: string) => {
-    if (!onFeitos) return;
+    if (!onFeitos || segurou.current) return;
     const k = chaveNome(nome);
     if (!k) return;
     navigator.vibrate?.(8);
     onFeitos(marcados.has(k) ? (feitos ?? []).filter((n) => n !== k) : [...(feitos ?? []), k]);
   };
 
-  const abrirCarga = (ex: Exercicio) => {
-    setCargaEdit(ex.id);
-    setCargaValor(ex.carga || "");
+  /** Desmarca só os exercícios deste treino: o dia pode ter outros. */
+  const desmarcarTudo = () => {
+    const daqui = new Set(nomesDoTreino(texto));
+    onFeitos?.((feitos ?? []).filter((n) => !daqui.has(n)));
   };
-  const gravarCarga = (ex: Exercicio) => {
-    onCarga?.(ex.id, cargaValor.trim() || undefined);
+
+  /* O peso digitado vale mesmo sem o "ok": é gravado ao passar para outro
+     exercício, ao fechar o treino e quando o app vai para segundo plano. */
+  const guardarCargaDigitada = () => {
+    if (!cargaEdit) return;
+    const valor = cargaEdit.valor.trim();
+    const antes = exercicios.find((e) => e.id === cargaEdit.id)?.carga?.trim() ?? "";
+    if (valor !== antes) onCarga?.(cargaEdit.id, valor || undefined);
+  };
+  useAoSair(guardarCargaDigitada);
+  const abrirCarga = (ex: Exercicio) => {
+    guardarCargaDigitada();
+    setCargaEdit({ id: ex.id, valor: ex.carga || "" });
+  };
+  /** O "ok" grava mesmo sem mudança: confirma que hoje o peso foi o mesmo. */
+  const confirmarCarga = () => {
+    if (cargaEdit) onCarga?.(cargaEdit.id, cargaEdit.valor.trim() || undefined);
     setCargaEdit(null);
   };
 
@@ -134,7 +139,7 @@ export default function ModalTreino({
   /** tem algo para ver ao segurar: observação escrita ou foto da execução */
   const temDetalhe = (ex: Exercicio | undefined) => !!ex?.obs?.trim() || !!ex?.fotos?.length;
   const temAlgumDetalhe = !editando && linhas.some(
-    (l) => l.trim().startsWith("-") && temDetalhe(acharExercicio(partesDaLinha(l).nome))
+    (l) => ehItem(l) && temDetalhe(acharExercicio(partesDaLinha(l).nome))
   );
 
   const visualizacao = (
@@ -144,7 +149,7 @@ export default function ModalTreino({
         if (!t) return <div key={i} style={{ height: 8 }} />;
 
         const area = areaDaLinha(linha);
-        if (area || ehTituloGenerico(linha)) {
+        if (area || ehLinhaCabecalho(linha)) {
           const tipoArea = area ? tipoDaArea(area.id) : null;
           const corArea = area ? (tipoArea ? cor(tipoArea) : C.soft) : C.soft;
           return (
@@ -158,14 +163,16 @@ export default function ModalTreino({
           );
         }
 
-        if (t.startsWith("-")) {
-          const { nome, detalhe: det } = partesDaLinha(t);
+        if (ehItem(linha)) {
+          const { nome, detalhe: det } = partesDaLinha(linha);
+          // "---" escrito à mão é um traço de separação, não um exercício
+          if (!nome) return <hr key={i} style={{ border: "none", borderTop: `1px solid ${C.line}`, margin: "10px 0" }} />;
           // o subgrupo vira subtítulo da seção; o nome aparece sem o colchete.
           // As comparações seguem no nome inteiro, que é o que casa com o catálogo.
           const visivel = partirSubgrupo(nome).nome;
           const ex = acharExercicio(nome);
           const feito = marcados.has(chaveNome(nome));
-          const editandoCarga = !!ex && cargaEdit === ex.id;
+          const editandoCarga = !!ex && cargaEdit?.id === ex.id;
           const anuncio = subgrupos[i];
           return (
             <div key={i} style={{ padding: "7px 0", borderBottom: `1px solid ${C.deep}` }}>
@@ -211,10 +218,12 @@ export default function ModalTreino({
                   </button>
                 )}
 
+                {/* séries compridas descem para baixo do nome, em vez de espremê-lo */}
+                <span style={{ flex: 1, minWidth: 0, display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 10 }}>
                 <span
                   onClick={marcavel ? () => alternarFeito(nome) : undefined}
                   style={{
-                    flex: 1, fontSize: 15, lineHeight: 1.45,
+                    flex: "1 1 55%", minWidth: 0, overflowWrap: "anywhere", fontSize: 15, lineHeight: 1.45,
                     color: feito ? C.soft : C.ink,
                     textDecoration: feito ? "line-through" : "none",
                     cursor: marcavel ? "pointer" : ex ? "pointer" : "default",
@@ -229,8 +238,9 @@ export default function ModalTreino({
                 </span>
 
                 {det && (
-                  <span style={{ ...est.num, fontSize: 13, color: C.soft, whiteSpace: "nowrap", flexShrink: 0 }}>{det}</span>
+                  <span style={{ ...est.num, fontSize: 13, lineHeight: 1.45, color: C.soft, overflowWrap: "anywhere" }}>{det}</span>
                 )}
+                </span>
               </div>
 
               {ex && onCarga && (
@@ -238,18 +248,18 @@ export default function ModalTreino({
                   {editandoCarga ? (
                     <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
                       <input
-                        value={cargaValor}
+                        value={cargaEdit.valor}
                         autoFocus
-                        onChange={(e) => setCargaValor(e.target.value)}
+                        onChange={(e) => setCargaEdit({ id: ex.id, valor: e.target.value })}
                         onKeyDown={(e) => {
-                          if (e.key === "Enter") gravarCarga(ex);
+                          if (e.key === "Enter") confirmarCarga();
                           if (e.key === "Escape") { e.stopPropagation(); setCargaEdit(null); }
                         }}
                         placeholder="ex: 20 kg, placa 5"
                         aria-label={`Peso de ${visivel}`}
                         style={{ ...est.input, padding: "7px 9px", fontSize: 14, maxWidth: 200 }}
                       />
-                      <button style={{ ...est.ghost, padding: "7px 11px", color: C.ink, borderColor: C.ink }} onClick={() => gravarCarga(ex)}>
+                      <button style={{ ...est.ghost, padding: "7px 11px", color: C.ink, borderColor: C.ink }} onClick={confirmarCarga}>
                         ok
                       </button>
                     </div>
@@ -266,7 +276,7 @@ export default function ModalTreino({
                     >
                       {ex.carga ? ex.carga : "+ peso"}
                       {ex.carga && ex.cargaEm && (
-                        <span style={{ color: C.soft, marginLeft: 6 }}>{DIA_MES(ex.cargaEm)}</span>
+                        <span style={{ color: C.soft, marginLeft: 6 }}>{diaMes(ex.cargaEm)}</span>
                       )}
                     </button>
                   )}
@@ -290,6 +300,7 @@ export default function ModalTreino({
       role="dialog"
       aria-modal="true"
       aria-label={`Treino de ${titulo}`}
+      onPointerDownCapture={() => { segurou.current = false; }}
       style={{
         position: "fixed",
         inset: 0,
@@ -309,7 +320,7 @@ export default function ModalTreino({
           </div>
           <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
             <button
-              onClick={() => setEditando((e) => !e)}
+              onClick={() => { guardarCargaDigitada(); setCargaEdit(null); setEditando((e) => !e); }}
               aria-pressed={editando}
               style={{ ...est.ghost, padding: "10px 12px", fontSize: 11 }}
             >
@@ -353,7 +364,7 @@ export default function ModalTreino({
             </span>
             {conta.feitos > 0 && (
               <button
-                onClick={() => onFeitos?.([])}
+                onClick={desmarcarTudo}
                 style={{ ...est.ghost, padding: "5px 9px", fontSize: 9 }}
               >
                 limpar
@@ -396,7 +407,9 @@ export default function ModalTreino({
 
       {detalhe && (
         <div
-          onClick={() => setDetalheId(null)}
+          // ao soltar o dedo que segurou o exercício, o clique cai neste fundo:
+          // sem conferir, fecharia a ficha que acabou de abrir
+          onClick={(e) => { if (e.target === e.currentTarget && !segurou.current) setDetalheId(null); }}
           style={{
             position: "absolute", inset: 0, zIndex: 10,
             background: "rgba(0,0,0,0.45)",
@@ -406,9 +419,9 @@ export default function ModalTreino({
           <div
             role="dialog"
             aria-label={`Execução de ${partirSubgrupo(detalhe.nome).nome}`}
-            onClick={(e) => e.stopPropagation()}
             style={{
               width: "100%", maxWidth: 620, background: C.panel,
+              maxHeight: "88%", overflowY: "auto", overscrollBehavior: "contain",
               borderRadius: `${tema.raio + 4}px ${tema.raio + 4}px 0 0`,
               border: `1px solid ${C.line}`, borderBottom: "none",
               padding: `18px 20px max(20px, env(safe-area-inset-bottom))`,
@@ -429,12 +442,12 @@ export default function ModalTreino({
             {detalhe.carga && (
               <div style={{ ...est.num, fontSize: 14, color: C.ink, marginBottom: 10 }}>
                 Última carga: {detalhe.carga}
-                {detalhe.cargaEm && <span style={{ color: C.soft }}> · {DIA_MES(detalhe.cargaEm)}</span>}
+                {detalhe.cargaEm && <span style={{ color: C.soft }}> · {diaMes(detalhe.cargaEm)}</span>}
               </div>
             )}
 
             {detalhe.obs?.trim() ? (
-              <p style={{ margin: 0, fontSize: 15, lineHeight: 1.65, color: C.ink }}>{detalhe.obs}</p>
+              <p style={{ margin: 0, fontSize: 15, lineHeight: 1.65, color: C.ink, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{detalhe.obs}</p>
             ) : (
               <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: C.soft }}>
                 {detalhe.fotos?.length

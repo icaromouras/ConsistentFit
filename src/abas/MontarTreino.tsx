@@ -1,56 +1,17 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { Exercicio, TreinoSalvo } from "../types";
 import { FONTE, fundoTipos } from "../temas";
 import { useTema } from "../tema-ctx";
-import { GRUPOS, ROT_CAT } from "../categorias";
+import { GRUPOS } from "../categorias";
+import { inserirNoTexto } from "../areas";
+import {
+  abrirLinha, escreverLinha, juntarTreino, limparTexto, removerLinha, removerSecao,
+  temTreino, textoDaLinha, tirarTreino, type LinhaEmEdicao,
+} from "../montagem";
+import { ehItem, ehLinhaCabecalho, indiceDoCatalogo, partesDaLinha } from "../treino-texto";
+import { useFixarSobODedo } from "../ganchos";
+import AreaTexto from "./AreaTexto";
 import SeletorExercicios from "./SeletorExercicios";
-import { inserirNoTexto } from "./Exercicios";
-import { chaveNome, ehLinhaCabecalho, partesDaLinha } from "../treino-texto";
-
-/** Remonta o texto descartando cabeçalhos que ficaram sem nenhum conteúdo embaixo. */
-function limparTexto(linhas: string[]): string {
-  const fica = linhas.filter((l, i) => {
-    if (!ehLinhaCabecalho(l)) return true;
-    for (let j = i + 1; j < linhas.length; j++) {
-      if (!linhas[j].trim()) continue; // linha em branco não encerra a seção
-      if (ehLinhaCabecalho(linhas[j])) break;
-      return true;
-    }
-    return false;
-  });
-  return fica.join("\n").replace(/\n{3,}/g, "\n\n").trim();
-}
-
-const removerLinha = (texto: string, i: number) => {
-  const l = texto.split("\n");
-  l.splice(i, 1);
-  return limparTexto(l);
-};
-
-/** Tira o cabeçalho e tudo que está sob ele, até o próximo cabeçalho. */
-const removerSecao = (texto: string, i: number) => {
-  const l = texto.split("\n");
-  let fim = i + 1;
-  while (fim < l.length && !ehLinhaCabecalho(l[fim])) fim++;
-  l.splice(i, fim - i);
-  return limparTexto(l);
-};
-
-const trocarLinha = (texto: string, i: number, nova: string) => {
-  const l = texto.split("\n");
-  l[i] = nova;
-  return limparTexto(l);
-};
-
-/** Anexa um treino salvo inteiro como mais uma seção do treino sendo montado. */
-export function juntarTreino(texto: string, s: TreinoSalvo): string {
-  const corpo = (s.texto || "").trim() || s.nome;
-  // sem cabeçalho próprio, o bloco entra sob o nome da categoria de origem
-  const bloco = corpo.split("\n").some(ehLinhaCabecalho)
-    ? corpo
-    : `${(ROT_CAT[s.cat] || s.cat).toUpperCase()}\n${corpo}`;
-  return texto.trim() ? `${texto.replace(/\n+$/, "")}\n\n${bloco}` : bloco;
-}
 
 interface Props {
   texto: string;
@@ -69,46 +30,49 @@ interface Props {
 export default function MontarTreino({ texto, onTexto, salvos, exercicios, ignorar, placeholder }: Props) {
   const { C, est, cor, tema } = useTema();
   const [painel, setPainel] = useState<"salvos" | "exercicios" | "lista" | null>(null);
-  const [linhaEdit, setLinhaEdit] = useState<number | null>(null);
-  const [linhaValor, setLinhaValor] = useState("");
+  const [linha, setLinha] = useState<LinhaEmEdicao | null>(null);
+  const fixar = useFixarSobODedo();
 
   const disponiveis = salvos.filter((s) => s.id !== ignorar);
-  const linhas = texto.split("\n").map((l, i) => ({ i, l })).filter(({ l }) => l.trim() !== "");
+  const linhas = texto.split("\n").map((l, i) => ({ i, l })).filter(({ i, l }) => l.trim() !== "" || i === linha?.i);
 
   // quem já está no treino sai do próprio texto — assim vale também o que foi
   // digitado à mão, e apagar a linha desmarca o exercício na hora
-  const ehItem = (l: string) => l.trim().startsWith("-");
-  const nomesNoTexto = new Set(
-    texto.split("\n").filter(ehItem).map((l) => chaveNome(partesDaLinha(l).nome))
-  );
-  const noTreino = new Set(
-    exercicios.filter((e) => nomesNoTexto.has(chaveNome(e.nome))).map((e) => e.id)
-  );
+  const achar = useMemo(() => indiceDoCatalogo(exercicios), [exercicios]);
+  const exercicioDaLinha = (l: string) => (ehItem(l) ? achar(partesDaLinha(l).nome)?.id : undefined);
+  const noTreino = new Set(texto.split("\n").map(exercicioDaLinha).filter((id) => id !== undefined));
 
   /** Tira do texto a primeira linha daquele exercício (e o cabeçalho, se esvaziar). */
   const removerExercicio = (e: Exercicio) => {
-    const alvo = chaveNome(e.nome);
-    const i = texto.split("\n").findIndex((l) => ehItem(l) && chaveNome(partesDaLinha(l).nome) === alvo);
+    const i = texto.split("\n").findIndex((l) => exercicioDaLinha(l) === e.id);
     if (i !== -1) onTexto(removerLinha(texto, i));
   };
 
+  /** Fecha a linha em edição — já gravada a cada letra — e devolve o texto limpo. */
+  const fecharLinha = (): string => {
+    if (!linha) return texto;
+    setLinha(null);
+    const limpo = linha.valor.trim() ? texto : limparTexto(texto.split("\n"));
+    if (limpo !== texto) onTexto(limpo);
+    return limpo;
+  };
+
   const abrir = (p: "salvos" | "exercicios" | "lista") => {
+    fecharLinha();
     setPainel((atual) => (atual === p ? null : p));
-    setLinhaEdit(null);
   };
 
   const comecarLinha = (i: number, l: string) => {
-    setLinhaEdit(i);
-    setLinhaValor(ehLinhaCabecalho(l) ? l.trim() : l.trim().replace(/^-\s*/, ""));
+    const limpo = fecharLinha();
+    // se a linha anterior foi esvaziada e saiu, esta mudou de lugar
+    const novo = limpo === texto ? i : limpo.split("\n").indexOf(l);
+    if (novo !== -1) setLinha(abrirLinha(limpo, novo));
   };
 
-  const gravarLinha = () => {
-    if (linhaEdit === null) return;
-    const original = texto.split("\n")[linhaEdit] ?? "";
-    const valor = linhaValor.trim();
-    if (!valor) onTexto(removerLinha(texto, linhaEdit));
-    else onTexto(trocarLinha(texto, linhaEdit, ehLinhaCabecalho(original) ? valor : `- ${valor}`));
-    setLinhaEdit(null);
+  const mudarLinha = (valor: string) => {
+    if (!linha) return;
+    onTexto(escreverLinha(texto, linha, valor));
+    setLinha({ ...linha, valor });
   };
 
   const aba = (p: "salvos" | "exercicios" | "lista"): React.CSSProperties => ({
@@ -125,10 +89,11 @@ export default function MontarTreino({ texto, onTexto, salvos, exercicios, ignor
 
   return (
     <>
-      <textarea
+      <AreaTexto
         value={texto}
-        onChange={(e) => onTexto(e.target.value)}
+        onChange={(v) => { setLinha(null); onTexto(v); }}
         placeholder={placeholder ?? "Escreva o treino, ou use os botões abaixo"}
+        aria-label="Texto do treino"
         style={{ ...est.area, minHeight: 96, background: C.paper, fontSize: 14 }}
       />
 
@@ -168,25 +133,34 @@ export default function MontarTreino({ texto, onTexto, salvos, exercicios, ignor
                       {g.rot}
                     </div>
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                      {itens.map((s) => (
-                        <button
-                          key={s.id}
-                          onClick={() => onTexto(juntarTreino(texto, s))}
-                          style={{
-                            padding: "8px 11px", borderRadius: Math.max(3, tema.raioP - 2),
-                            border: `1px solid ${C.line}`, background: C.panel, color: C.ink,
-                            fontFamily: FONTE.sans, fontSize: 13, cursor: "pointer",
-                          }}
-                        >
-                          + {s.nome}
-                        </button>
-                      ))}
+                      {itens.map((s) => {
+                        const posto = temTreino(texto, s);
+                        const nome = s.nome.trim() || "Sem nome";
+                        return (
+                          <button
+                            key={s.id}
+                            aria-pressed={posto}
+                            aria-label={`${posto ? "Tirar" : "Juntar"} o treino ${nome}`}
+                            onClick={(e) => {
+                              fixar(e.currentTarget);
+                              onTexto(posto ? tirarTreino(texto, s) : juntarTreino(texto, s));
+                            }}
+                            style={{
+                              padding: "8px 11px", borderRadius: Math.max(3, tema.raioP - 2),
+                              border: `1px solid ${posto ? C.ink : C.line}`, background: posto ? C.deep : C.panel, color: C.ink,
+                              fontFamily: FONTE.sans, fontSize: 13, fontWeight: posto ? 600 : 400, cursor: "pointer",
+                            }}
+                          >
+                            <span aria-hidden>{posto ? "✓" : "+"}</span> {nome}{posto && <span aria-hidden> ×</span>}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 );
               })}
               <p style={{ ...est.eyebrow, fontSize: 9, margin: 0, padding: "7px 12px", lineHeight: 1.5 }}>
-                toque para juntar — dá para somar quantos quiser num treino só
+                toque para juntar quantos quiser — o que já entrou fica com ✓; toque de novo para tirar
               </p>
             </>
           )}
@@ -196,9 +170,9 @@ export default function MontarTreino({ texto, onTexto, salvos, exercicios, ignor
       {painel === "exercicios" && (
         <SeletorExercicios
           exercicios={exercicios}
-          onEscolher={(e) => onTexto(inserirNoTexto(texto, e.area, e.nome))}
+          onEscolher={(e, botao) => { fixar(botao); onTexto(inserirNoTexto(texto, e.area, e.nome)); }}
           noTreino={noTreino}
-          onRemover={removerExercicio}
+          onRemover={(e, botao) => { fixar(botao); removerExercicio(e); }}
         />
       )}
 
@@ -206,20 +180,21 @@ export default function MontarTreino({ texto, onTexto, salvos, exercicios, ignor
         <div style={caixa}>
           {linhas.map(({ i, l }) => {
             const cab = ehLinhaCabecalho(l);
-            if (linhaEdit === i) {
+            const visivel = textoDaLinha(l);
+            if (linha?.i === i) {
               return (
                 <div key={i} style={{ display: "flex", gap: 6, padding: "7px 8px", borderBottom: `1px solid ${C.line}` }}>
                   <input
-                    value={linhaValor}
+                    value={linha.valor}
                     autoFocus
-                    onChange={(e) => setLinhaValor(e.target.value)}
+                    onChange={(e) => mudarLinha(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter") gravarLinha();
-                      if (e.key === "Escape") setLinhaEdit(null);
+                      if (e.key === "Enter" || e.key === "Escape") fecharLinha();
                     }}
+                    aria-label={linha.cab ? "Título da seção" : "Exercício e séries"}
                     style={{ ...est.input, padding: "8px 10px", fontSize: 14 }}
                   />
-                  <button style={{ ...est.ghost, padding: "8px 12px", color: C.ink, borderColor: C.ink }} onClick={gravarLinha}>
+                  <button style={{ ...est.ghost, padding: "8px 12px", color: C.ink, borderColor: C.ink }} onClick={fecharLinha}>
                     ok
                   </button>
                 </div>
@@ -237,11 +212,11 @@ export default function MontarTreino({ texto, onTexto, salvos, exercicios, ignor
                       : { fontFamily: FONTE.sans, fontSize: 13.5, color: C.ink }),
                   }}
                 >
-                  {cab ? l.trim() : l.trim().replace(/^-\s*/, "")}
+                  {visivel}
                 </button>
                 <button
-                  aria-label={cab ? `Remover a seção ${l.trim()}` : `Remover ${l.trim().replace(/^-\s*/, "")}`}
-                  onClick={() => { onTexto(cab ? removerSecao(texto, i) : removerLinha(texto, i)); setLinhaEdit(null); }}
+                  aria-label={cab ? `Remover a seção ${visivel}` : `Remover ${visivel}`}
+                  onClick={() => { onTexto(cab ? removerSecao(texto, i) : removerLinha(texto, i)); setLinha(null); }}
                   style={{ border: "none", background: "transparent", color: C.soft, cursor: "pointer", fontSize: 17, lineHeight: 1, padding: "9px 12px" }}
                 >
                   ×

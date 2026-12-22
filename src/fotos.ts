@@ -24,6 +24,37 @@ export const LIMITE_FOTO_CHARS = 1_000_000;
 
 export class ErroFoto extends Error {}
 
+/** A imagem redesenhada na escala pedida (nunca ampliada); null se o navegador não desenhar. */
+function desenhar(img: HTMLImageElement, escala: number): HTMLCanvasElement | null {
+  const e = Math.min(1, escala);
+  const tela = document.createElement("canvas");
+  tela.width = Math.max(1, Math.round(img.naturalWidth * e));
+  tela.height = Math.max(1, Math.round(img.naturalHeight * e));
+  const ctx = tela.getContext("2d");
+  if (!ctx) return null;
+  // o JPEG não tem transparência: sem este fundo, uma imagem recortada sairia sobre preto
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, tela.width, tela.height);
+  ctx.drawImage(img, 0, 0, tela.width, tela.height);
+  return tela;
+}
+
+/** Lado menor da miniatura: cobre o maior quadrado em que ela aparece, em tela de alta densidade. */
+const LADO_MINI = 264;
+
+/**
+ * Versão pequena de uma foto guardada, para as listas. Desenhar a foto inteira
+ * num quadrado de 30 px custa uns 7 MB de memória cada — com dezenas de
+ * exercícios fotografados, isso pesa num celular.
+ */
+export async function miniaturaDe(foto: string): Promise<string> {
+  const img = new Image();
+  img.src = foto;
+  await img.decode();
+  const mini = desenhar(img, LADO_MINI / Math.min(img.naturalWidth, img.naturalHeight))?.toDataURL("image/jpeg", 0.75);
+  return mini?.startsWith("data:image/jpeg") ? mini : foto;
+}
+
 /**
  * Lê o arquivo escolhido e devolve um data URI JPEG já reduzido, pronto para
  * guardar. Lança ErroFoto com mensagem pronta para a tela.
@@ -47,14 +78,8 @@ export async function prepararFoto(arquivo: File): Promise<string> {
     const lado = Math.max(img.naturalWidth, img.naturalHeight);
     if (!lado) throw new ErroFoto("Essa imagem está vazia.");
 
-    const escala = Math.min(1, LADO_MAX / lado);
-    const tela = document.createElement("canvas");
-    tela.width = Math.max(1, Math.round(img.naturalWidth * escala));
-    tela.height = Math.max(1, Math.round(img.naturalHeight * escala));
-
-    const ctx = tela.getContext("2d");
-    if (!ctx) throw new ErroFoto("Este navegador não consegue reduzir a imagem.");
-    ctx.drawImage(img, 0, 0, tela.width, tela.height);
+    const tela = desenhar(img, LADO_MAX / lado);
+    if (!tela) throw new ErroFoto("Este navegador não consegue reduzir a imagem.");
 
     let saida = "";
     for (const q of QUALIDADES) {

@@ -106,6 +106,10 @@ export const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho"
 export const MES_CURTO = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 export const SEM = ["D", "S", "T", "Q", "Q", "S", "S"];
 export const DIA_CURTO = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+export const DIA_LONGO = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+
+/** "2026-12-15" → "15/dez" */
+export const diaMes = (chave: string) => `${Number(chave.slice(8, 10))}/${MES_CURTO[Number(chave.slice(5, 7)) - 1]}`;
 
 export const ROTULO_TIPO: Record<Tipo, string> = { f: "Força", c: "Core", a: "Aeróbico" };
 

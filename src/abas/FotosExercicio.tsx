@@ -174,6 +174,7 @@ export default function FotosExercicio({ ex, addFoto, upEx, lado = 64, rotulo }:
             >
               <FotoImg
                 foto={f}
+                mini
                 style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
               />
             </button>

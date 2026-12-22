@@ -2,25 +2,32 @@ import { useState } from "react";
 import type { Cat, DiaInfo, Exercicio, TreinoSalvo } from "../types";
 import { FONTE, fundoTipos } from "../temas";
 import { useTema } from "../tema-ctx";
-import { iso, uid } from "../dados";
+import { uid } from "../dados";
 import { GRUPOS, ROT_CAT, grupoDe, type Grupo } from "../categorias";
+import { sugerirCategoria } from "../areas";
+import { arrumarTexto } from "../montagem";
+import { ehLinhaCabecalho, nomesDoTreino } from "../treino-texto";
+import { useRascunho } from "../ganchos";
 import ModalTreino from "./ModalTreino";
 import MontarTreino from "./MontarTreino";
-import { sugerirCategoria } from "./Exercicios";
-
-const hojeIso = () => {
-  const d = new Date();
-  return iso(d.getFullYear(), d.getMonth(), d.getDate());
-};
 
 /** Resumo de uma linha: conta exercícios; sem lista, mostra a 1ª linha que não é cabeçalho. */
 const resumoTreino = (texto: string): string => {
-  const linhas = (texto || "").split("\n").map((l) => l.trim()).filter(Boolean);
-  const itens = linhas.filter((l) => l.startsWith("-"));
-  if (itens.length > 0) return `${itens.length} ${itens.length === 1 ? "exercício" : "exercícios"}`;
-  const primeira = linhas.find((l) => !(l === l.toUpperCase() && /\p{Lu}/u.test(l)));
-  return primeira || "";
+  const n = nomesDoTreino(texto).length;
+  if (n > 0) return `${n} ${n === 1 ? "exercício" : "exercícios"}`;
+  return texto.split("\n").find((l) => l.trim() && !ehLinhaCabecalho(l))?.trim() ?? "";
 };
+
+/** O treino novo que ainda não foi salvo. */
+interface Rascunho {
+  nome: string;
+  texto: string;
+  cat: Cat;
+  /** a categoria foi escolhida à mão: para de acompanhar o conteúdo */
+  catManual: boolean;
+}
+
+const NOVO: Rascunho = { nome: "", texto: "", cat: "combinado", catManual: false };
 
 interface Props {
   salvos: TreinoSalvo[];
@@ -30,12 +37,13 @@ interface Props {
   delSalvo: (id: string) => void;
   upEx: (id: string, patch: Partial<Exercicio>) => void;
   addFoto: (id: string, foto: string) => Promise<string | null>;
+  hojeIso: string;
   /** o dia de hoje: seguir um treino guardado marca o que já foi feito hoje */
   hoje: DiaInfo;
   setDia: (patch: Partial<DiaInfo>) => void;
 }
 
-export default function Biblioteca({ salvos, exercicios, addSalvo, upSalvo, delSalvo, upEx, addFoto, hoje, setDia }: Props) {
+export default function Biblioteca({ salvos, exercicios, addSalvo, upSalvo, delSalvo, upEx, addFoto, hojeIso, hoje, setDia }: Props) {
   const { C, est, cor, tema } = useTema();
   const [aberto, setAberto] = useState<string | null>(null);
 
@@ -61,74 +69,49 @@ export default function Biblioteca({ salvos, exercicios, addSalvo, upSalvo, delS
     };
   };
 
-  /* --- editor: o mesmo painel para criar um treino e para alterar um já salvo --- */
-  const [editorAberto, setEditorAberto] = useState(false);
-  const [alvo, setAlvo] = useState<string | null>(null); // id em edição; null = treino novo
-  const [nomeNovo, setNomeNovo] = useState("");
-  const [textoNovo, setTextoNovo] = useState("");
-  const [catNovo, setCatNovo] = useState<Cat>("combinado");
-  const [catManual, setCatManual] = useState(false);
+  /* --- editor: o mesmo painel para criar um treino e para alterar um já salvo ---
+     O já salvo grava a cada toque, como o resto do app. O novo fica em rascunho,
+     guardado até ser salvo ou cancelado — trocar de aba no meio não perde nada. */
+  const [alvo, setAlvo] = useState<string | null>(null); // id em edição
+  const [rascunho, setRascunho] = useRascunho<Rascunho>("biblioteca", (r) => !!(r.nome.trim() || r.texto.trim()));
   const [msg, setMsg] = useState<string | null>(null);
 
-  /**
-   * Treino já salvo grava a cada toque, como o resto do app — trocar de aba no meio
-   * da edição não pode perder nada. Só o treino novo fica em rascunho, para não deixar
-   * registro vazio se o usuário desistir.
-   */
   const origem = alvo ? salvos.find((s) => s.id === alvo) : undefined;
-  const nome = origem ? origem.nome : nomeNovo;
-  const texto = origem ? origem.texto : textoNovo;
-  const cat = origem ? origem.cat : catNovo;
+  const novo = rascunho ?? NOVO;
+  const { nome, texto, cat } = origem ?? novo;
+  const editorAberto = !!origem || !!rascunho;
 
-  const setNome = (v: string) => (origem ? upSalvo(origem.id, { nome: v }) : setNomeNovo(v));
-  const setCat = (v: Cat) => {
-    setCatManual(true);
-    if (origem) upSalvo(origem.id, { cat: v });
-    else setCatNovo(v);
-  };
-  const setTexto = (v: string) => {
-    if (origem) {
-      upSalvo(origem.id, { texto: v });
-      return;
-    }
-    setTextoNovo(v);
-    if (!catManual) setCatNovo(sugerirCategoria(v) ?? "combinado");
-  };
-
-  const fecharEditor = () => {
-    setEditorAberto(false);
-    setAlvo(null);
-    setNomeNovo("");
-    setTextoNovo("");
-    setCatNovo("combinado");
-    setCatManual(false);
-  };
-
-  /** Só o treino novo tem o que perder ao sair; o já salvo está gravado. */
-  const rascunhoCheio = editorAberto && !alvo && (!!nomeNovo.trim() || !!textoNovo.trim());
-  const podeTrocar = () => !rascunhoCheio || confirm("Descartar o treino que você está montando?");
+  const setNome = (v: string) => (origem ? upSalvo(origem.id, { nome: v }) : setRascunho({ ...novo, nome: v }));
+  const setCat = (v: Cat) =>
+    origem ? upSalvo(origem.id, { cat: v }) : setRascunho({ ...novo, cat: v, catManual: true });
+  const setTexto = (v: string) =>
+    origem
+      ? upSalvo(origem.id, { texto: v })
+      : setRascunho({ ...novo, texto: v, cat: novo.catManual ? novo.cat : sugerirCategoria(v) ?? "combinado" });
 
   const abrirNovo = () => {
-    if (!podeTrocar()) return;
-    fecharEditor();
-    setEditorAberto(true);
+    setRascunho(NOVO);
     setMsg(null);
   };
-
   const abrirEdicao = (s: TreinoSalvo) => {
-    if (!podeTrocar()) return;
-    fecharEditor();
-    setEditorAberto(true);
-    setAlvo(s.id);
-    setCatManual(true); // treino já arquivado: não muda de categoria sozinho
+    setAlvo(s.id); // um rascunho aberto espera guardado e volta depois do "pronto"
     setMsg(null);
   };
+  const concluirEdicao = () => {
+    if (origem && arrumarTexto(texto) !== texto) setTexto(arrumarTexto(texto));
+    setAlvo(null);
+  };
+  const cancelarNovo = () => {
+    if ((nome.trim() || texto.trim()) && !confirm("Descartar o treino que você está montando?")) return;
+    setRascunho(null);
+  };
 
+  const podeSalvar = !!nome.trim() && !!texto.trim();
   const salvarNovo = () => {
-    if (!nomeNovo.trim() || !textoNovo.trim()) return;
-    addSalvo({ id: uid(), cat: catNovo, nome: nomeNovo.trim(), texto: textoNovo.trim() });
-    setMsg(`Salvo como "${nomeNovo.trim()}" em ${ROT_CAT[catNovo]}.`);
-    fecharEditor();
+    if (!podeSalvar) return;
+    addSalvo({ id: uid(), cat, nome: nome.trim(), texto: arrumarTexto(texto) });
+    setMsg(`Salvo como "${nome.trim()}" em ${ROT_CAT[cat]}.`);
+    setRascunho(null);
   };
 
   const botaoPrimario = (ativo: boolean): React.CSSProperties => ({
@@ -139,15 +122,16 @@ export default function Biblioteca({ salvos, exercicios, addSalvo, upSalvo, delS
   });
 
   const sugerida = sugerirCategoria(texto);
-  const grupoEmEdicao = alvo ? grupoDe(cat) : undefined;
+  const grupoEmEdicao = origem ? grupoDe(cat) : undefined;
 
   const editor = (
     <div style={{ ...est.card, marginBottom: 20, ...(grupoEmEdicao ? listra(grupoEmEdicao) : {}) }}>
-      <div style={{ ...est.eyebrow, marginBottom: 10 }}>{alvo ? "Alterar treino" : "Novo treino"}</div>
+      <div style={{ ...est.eyebrow, marginBottom: 10 }}>{origem ? "Alterar treino" : "Novo treino"}</div>
 
       <input
         value={nome}
-        autoFocus
+        // só ao criar: tocar num treino para vê-lo não deve subir o teclado
+        autoFocus={!origem && !nome}
         onChange={(e) => setNome(e.target.value)}
         placeholder="Nome do treino (ex: Peito 1)"
         style={{ ...est.input, marginBottom: 8, fontWeight: 600 }}
@@ -158,7 +142,7 @@ export default function Biblioteca({ salvos, exercicios, addSalvo, upSalvo, delS
         onTexto={setTexto}
         salvos={salvos}
         exercicios={exercicios}
-        ignorar={alvo ?? undefined}
+        ignorar={origem?.id}
       />
 
       <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 12 }}>
@@ -183,26 +167,26 @@ export default function Biblioteca({ salvos, exercicios, addSalvo, upSalvo, delS
         </button>
       )}
 
-      {alvo ? (
+      {origem ? (
         // já está gravado a cada toque: aqui só se fecha, abre inteiro ou exclui
         <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-          <button style={botaoPrimario(true)} onClick={fecharEditor}>Pronto</button>
-          <button style={{ ...est.ghost, color: C.ink, borderColor: C.ink }} onClick={() => setAberto(alvo)}>
+          <button style={botaoPrimario(true)} onClick={concluirEdicao}>Pronto</button>
+          <button style={{ ...est.ghost, color: C.ink, borderColor: C.ink }} onClick={() => setAberto(origem.id)}>
             abrir
           </button>
           <button
             style={{ ...est.ghost, color: C.aero, borderColor: C.aero }}
-            onClick={() => { if (confirm(`Excluir "${nome}"?`)) { delSalvo(alvo); fecharEditor(); } }}
+            onClick={() => { if (confirm(`Excluir "${nome.trim() || "Sem nome"}"?`)) { delSalvo(origem.id); setAlvo(null); } }}
           >
             excluir
           </button>
         </div>
       ) : (
         <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-          <button style={botaoPrimario(!!nome.trim() && !!texto.trim())} onClick={salvarNovo} disabled={!nome.trim() || !texto.trim()}>
+          <button style={botaoPrimario(podeSalvar)} onClick={salvarNovo} disabled={!podeSalvar}>
             Salvar treino
           </button>
-          <button style={est.ghost} onClick={() => { if (podeTrocar()) fecharEditor(); }}>cancelar</button>
+          <button style={est.ghost} onClick={cancelarNovo}>cancelar</button>
         </div>
       )}
     </div>
@@ -233,7 +217,7 @@ export default function Biblioteca({ salvos, exercicios, addSalvo, upSalvo, delS
         </p>
       )}
 
-      {editorAberto && !alvo && editor}
+      {editorAberto && !origem && editor}
 
       {salvos.length === 0 && !editorAberto && (
         <div style={{ ...est.card, padding: 14 }}>
@@ -279,7 +263,7 @@ export default function Biblioteca({ salvos, exercicios, addSalvo, upSalvo, delS
                           ...listra(g),
                         }}
                       >
-                        <span style={{ fontWeight: 600 }}>{s.nome}</span>
+                        <span style={{ fontWeight: 600 }}>{s.nome.trim() || "Sem nome"}</span>
                         {resumoTreino(s.texto) && (
                           <span style={{ display: "block", color: C.soft, fontSize: 12, marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                             {resumoTreino(s.texto)}
@@ -297,7 +281,7 @@ export default function Biblioteca({ salvos, exercicios, addSalvo, upSalvo, delS
 
       {salvoAberto && (
         <ModalTreino
-          titulo={salvoAberto.nome}
+          titulo={salvoAberto.nome.trim() || "Sem nome"}
           subtitulo={
             <span style={{ ...est.eyebrow, fontSize: 10, display: "inline-flex", alignItems: "center", gap: 5 }}>
               <i style={{ width: 8, height: 8, borderRadius: 2, background: corGrupo(grupoDe(salvoAberto.cat)), display: "inline-block" }} />
@@ -312,7 +296,7 @@ export default function Biblioteca({ salvos, exercicios, addSalvo, upSalvo, delS
           feitos={hoje.feitos ?? []}
           onFeitos={(nomes) => setDia({ feitos: nomes })}
           diaFeitos="hoje"
-          onCarga={(id, carga) => upEx(id, { carga, cargaEm: carga ? hojeIso() : undefined })}
+          onCarga={(id, carga) => upEx(id, { carga, cargaEm: carga ? hojeIso : undefined })}
           upEx={upEx}
           addFoto={addFoto}
         />

@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import type { Agendamento, Dados, DiaInfo, Exercicio, Tipo, TreinoSalvo } from "../types";
 import { FONTE, MESES, SEM, fundoTipos } from "../temas";
 import { useTema } from "../tema-ctx";
-import { agendadosNoDia, iso } from "../dados";
+import { agendadosNoDia, iso, treinou } from "../dados";
 import PainelDia from "./PainelDia";
 import ResumoMes from "./ResumoMes";
 
@@ -48,7 +48,6 @@ export default function Mes({ dados, cursor, navegar, sel, setSel, setDia, addAg
   }, [grade, cursor, dados.agendamentos]);
 
   const selVal: DiaInfo = sel ? dados.dias[sel] || {} : {};
-  const selAgs = sel ? agendadosNoDia(dados.agendamentos, sel) : [];
 
   return (
     <>
@@ -81,7 +80,15 @@ export default function Mes({ dados, cursor, navegar, sel, setSel, setDia, addAg
               key={i}
               className="cel"
               onClick={() => setSel(sel === k ? null : k)}
-              aria-label={`Dia ${d}`}
+              aria-label={[
+                `Dia ${d}`,
+                ehHoje && "hoje",
+                treinou(v) && tipos.filter((t) => v[t.id]).map((t) => t.rot.toLowerCase()).join(" e "),
+                agendado && "tem treino",
+                (v?.nota || "").trim() && "tem anotação",
+              ].filter(Boolean).join(", ")}
+              aria-current={ehHoje ? "date" : undefined}
+              aria-expanded={sel === k}
               style={{
                 position: "relative", aspectRatio: "1", overflow: "hidden",
                 border: sel === k ? `2px solid ${C.ink}` : ehHoje ? `1.5px dashed ${C.soft}` : `1px solid ${C.line}`,
@@ -133,7 +140,7 @@ export default function Mes({ dados, cursor, navegar, sel, setSel, setDia, addAg
           key={sel}
           k={sel}
           dia={selVal}
-          ags={selAgs}
+          agendamentos={dados.agendamentos}
           salvos={dados.salvos}
           exercicios={dados.exercicios}
           setDia={setDia}
@@ -146,7 +153,7 @@ export default function Mes({ dados, cursor, navegar, sel, setSel, setDia, addAg
         />
       )}
 
-      <ResumoMes dados={dados} y={cursor.y} m={cursor.m} />
+      <ResumoMes dados={dados} y={cursor.y} m={cursor.m} hojeIso={hojeIso} />
 
       <div style={{ ...est.card, marginTop: 10, padding: "12px 16px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
         <div style={{ ...est.eyebrow, fontSize: 10 }}>acumulado de {cursor.y}</div>

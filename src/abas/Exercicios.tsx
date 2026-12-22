@@ -1,212 +1,104 @@
 import { useState } from "react";
-import type { AreaEx, Cat, Exercicio, Tipo } from "../types";
-import { FONTE } from "../temas";
+import type { AreaEx, Exercicio } from "../types";
+import { FONTE, diaMes } from "../temas";
 import { useTema } from "../tema-ctx";
-import { iso, uid } from "../dados";
+import { AREAS, repartirPorSubgrupo, tipoDaArea } from "../areas";
+import { exercicioVazio, nomeOuSemNome, uid } from "../dados";
 import {
-  acharTrecho, emOrdem, normalizar, partesDaLinha,
-  partirSubgrupo, partirSubgrupoEmEdicao,
+  acharTrecho, chaveNome, emOrdem, normalizar, partirSubgrupo, partirSubgrupoEmEdicao, semNome,
 } from "../treino-texto";
+import { useAoSair } from "../ganchos";
+import AreaTexto from "./AreaTexto";
 import FotosExercicio from "./FotosExercicio";
 import FotoImg from "./FotoImg";
 
-const hojeIso = () => {
-  const d = new Date();
-  return iso(d.getFullYear(), d.getMonth(), d.getDate());
-};
-
-const MES_CURTO = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
-const diaMes = (chave: string) => {
-  const [, m, d] = chave.split("-");
-  return `${Number(d)}/${MES_CURTO[Number(m) - 1]}`;
-};
-
-export const AREAS: { id: AreaEx; rot: string }[] = [
-  { id: "inferiores", rot: "Membros inferiores" },
-  { id: "core", rot: "Core" },
-  { id: "peito", rot: "Peito" },
-  { id: "ombro", rot: "Ombro" },
-  { id: "biceps", rot: "Bíceps" },
-  { id: "triceps", rot: "Tríceps" },
-  { id: "costas", rot: "Costas" },
-  { id: "mobilidade", rot: "Mobilidade" },
-];
-
-/** Mobilidade não é força/core/aeróbico: usa tom neutro em vez da cor de um tipo. */
-export const tipoDaArea = (a: AreaEx): "f" | "c" | null =>
-  a === "mobilidade" ? null : a === "core" ? "c" : "f";
-
-const ehCabecalho = (linha: string) =>
-  AREAS.some((a) => linha.trim().toUpperCase() === a.rot.toUpperCase());
-
-/** Subgrupo de uma linha de item do treino, normalizado; null se não tem. */
-const subgrupoDaLinha = (linha: string) => {
-  const { grupo } = partirSubgrupo(partesDaLinha(linha).nome);
-  return grupo ? normalizar(grupo) : null;
-};
-
-/**
- * Insere um exercício no texto do treino agrupado pela área: cria o cabeçalho
- * (ex: "COSTAS") na primeira vez e, nas seguintes, entra na seção que já existe
- * — mesmo fora de ordem.
- *
- * Dentro da seção o exercício procura os seus: entra logo depois do último
- * irmão do mesmo subgrupo, para que a seção fique com a mesma forma do catálogo
- * (os sem subgrupo primeiro, depois um bloco por subgrupo) em vez de intercalar
- * [Glúteo] e [Quadríceps] na ordem dos toques.
- */
-export function inserirNoTexto(texto: string, area: AreaEx, nome: string): string {
-  const cabecalho = rotuloArea(area).toUpperCase();
-  const item = `- ${nome} — `;
-  const linhas = texto ? texto.split("\n") : [];
-
-  const idx = linhas.findIndex((l) => l.trim().toUpperCase() === cabecalho);
-  if (idx === -1) {
-    const antes = texto.trim() ? texto.replace(/\n+$/, "") + "\n\n" : "";
-    return `${antes}${cabecalho}\n${item}`;
-  }
-
-  // fim da seção: linha em branco ou próximo cabeçalho de área
-  let fim = idx + 1;
-  while (fim < linhas.length && linhas[fim].trim() !== "" && !ehCabecalho(linhas[fim])) fim++;
-
-  const alvo = subgrupoDaLinha(item);
-  let pos = -1;
-  for (let i = idx + 1; i < fim; i++) {
-    if (linhas[i].trim().startsWith("-") && subgrupoDaLinha(linhas[i]) === alvo) pos = i + 1;
-  }
-  // sem irmão: um subgrupo novo abre bloco no fim; sem subgrupo, fica na frente
-  if (pos === -1) pos = alvo === null ? idx + 1 : fim;
-
-  linhas.splice(pos, 0, item);
-  return linhas.join("\n");
-}
-
-export const rotuloArea = (a: AreaEx) => AREAS.find((x) => x.id === a)!.rot;
-
-/**
- * Categoria sugerida pelos cabeçalhos presentes no texto.
- * Mais de um grupo muscular ⇒ "combinado". Devolve null se não der para inferir.
- */
-export function sugerirCategoria(texto: string): Cat | null {
-  const areas = new Set<AreaEx>();
-  let temAerobico = false;
-  for (const linha of texto.split("\n")) {
-    const t = linha.trim().toUpperCase();
-    const area = AREAS.find((a) => a.rot.toUpperCase() === t);
-    if (area) areas.add(area.id);
-    else if (t === "AERÓBICO" || t === "AEROBICO") temAerobico = true;
-  }
-  if (areas.size + (temAerobico ? 1 : 0) > 1) return "combinado";
-  if (areas.size === 1) return [...areas][0];
-  if (temAerobico) return "aerobico";
-  return null;
-}
-
-/**
- * Exercícios repartidos em: os sem subgrupo, que abrem a lista, e uma seção por
- * subgrupo. Tudo em ordem alfabética — as seções entre si e os exercícios dentro
- * de cada uma, pelo nome já sem o colchete. `nomeDe` existe para a tela que edita
- * um exercício poder congelar o nome enquanto se digita.
- */
-export function repartirPorSubgrupo(itens: Exercicio[], nomeDe: (e: Exercicio) => string = (e) => e.nome) {
-  const soltos: Exercicio[] = [];
-  const grupos = new Map<string, { rot: string; itens: Exercicio[] }>();
-  for (const e of itens) {
-    const { grupo } = partirSubgrupo(nomeDe(e));
-    if (!grupo) {
-      soltos.push(e);
-      continue;
-    }
-    // "[Medio]" e "[Médio]" são o mesmo subgrupo; vale a primeira grafia escrita
-    const chave = normalizar(grupo);
-    const achado = grupos.get(chave);
-    if (achado) achado.itens.push(e);
-    else grupos.set(chave, { rot: grupo, itens: [e] });
-  }
-  const porNome = (a: Exercicio, b: Exercicio) =>
-    emOrdem(partirSubgrupo(nomeDe(a)).nome, partirSubgrupo(nomeDe(b)).nome);
-  soltos.sort(porNome);
-  const secoes = [...grupos].map(([chave, g]) => ({ chave, ...g })).sort((a, b) => emOrdem(a.rot, b.rot));
-  secoes.forEach((s) => s.itens.sort(porNome));
-  return { soltos, secoes };
-}
-
-/** Força/core/aeróbico presentes no texto, lidos dos cabeçalhos de área. */
-export function tiposDoTexto(texto: string): Tipo[] {
-  const achados = new Set<Tipo>();
-  for (const linha of texto.split("\n")) {
-    const t = linha.trim().toUpperCase();
-    const area = AREAS.find((a) => a.rot.toUpperCase() === t);
-    if (area) {
-      const tp = tipoDaArea(area.id);
-      if (tp) achados.add(tp);
-    } else if (t === "AERÓBICO" || t === "AEROBICO") achados.add("a");
-  }
-  return (["f", "c", "a"] as Tipo[]).filter((t) => achados.has(t));
-}
-
 interface Props {
   exercicios: Exercicio[];
+  hojeIso: string;
   addEx: (e: Exercicio) => void;
   upEx: (id: string, patch: Partial<Exercicio>) => void;
+  /** troca o nome no catálogo e nos treinos que usam o exercício */
+  renomearEx: (id: string, nome: string) => void;
   delEx: (id: string) => void;
   addFoto: (id: string, foto: string) => Promise<string | null>;
 }
 
-export default function Exercicios({ exercicios, addEx, upEx, delEx, addFoto }: Props) {
-  const { C, est, cor, tema } = useTema();
-  const [editando, setEditando] = useState<string | null>(null);
-  const [ancora, setAncora] = useState("");
-  const [busca, setBusca] = useState("");
-  const [subgrupoNovo, setSubgrupoNovo] = useState<string | null>(null); // texto do campo; null = fechado
+const comGrupo = (grupo: string | null, nome: string) => (grupo ? `[${grupo}] ${nome}` : nome);
 
-  // agrupar e ordenar pelo nome de quando a edição começou: senão o card
-  // saltaria de seção — e de posição dentro dela — a cada letra digitada
-  const abrirEdicao = (e: Exercicio) => {
-    setEditando(e.id);
-    setAncora(e.nome);
-    setSubgrupoNovo(null);
-  };
-  const fecharEdicao = () => {
-    setEditando(null);
-    setSubgrupoNovo(null);
-  };
-  const nomeEstavel = (e: Exercicio) => (e.id === editando ? ancora : e.nome);
+export default function Exercicios({ exercicios, hojeIso, addEx, upEx, renomearEx, delEx, addFoto }: Props) {
+  const { C, est, cor, tema } = useTema();
+  const [busca, setBusca] = useState("");
+
+  /* O nome em edição fica à parte e só vai para o catálogo ao terminar: assim o
+     card não salta de seção a cada letra, e a troca chega de uma vez, inteira,
+     aos treinos que usam o exercício. O resto da ficha grava a cada letra. */
+  const [edicao, setEdicao] = useState<{ id: string; nome: string } | null>(null);
+  /** o campo "novo subgrupo" aberto; `antes` é o subgrupo a que o × volta */
+  const [subgrupoNovo, setSubgrupoNovo] = useState<{ valor: string; antes: string | null } | null>(null);
+
+  const mudarNome = (nome: string) => setEdicao((e) => e && { ...e, nome });
 
   /**
    * Subgrupos que já existem na área, para oferecer como atalho. O próprio
-   * exercício em edição fica de fora: senão cada letra digitada dentro de um
-   * colchete viraria um subgrupo novo na lista, piscando embaixo do dedo.
+   * exercício fica de fora: se ele é o único do subgrupo, trocar de subgrupo o
+   * extingue, e o atalho apontaria para algo que não existe mais.
    */
   const subgruposDaArea = (e: Exercicio) =>
     repartirPorSubgrupo(exercicios.filter((x) => x.area === e.area && x.id !== e.id)).secoes.map((s) => s.rot);
 
-  /** Troca só o colchete do nome, preservando o que já foi digitado depois dele. */
-  const trocarSubgrupo = (e: Exercicio, grupo: string | null) => {
-    const { resto } = partirSubgrupoEmEdicao(e.nome);
-    const nome = resto.replace(/^\s+/, "");
-    // "gluteo" digitado à mão adota a grafia que a área já usa ("Glúteo"):
-    // dois subgrupos iguais escritos diferente viram um só
+  /** O nome como fica guardado: "gluteo" adota a grafia que a área já usa ("Glúteo"). */
+  const nomeFinal = (e: Exercicio, nome: string) => {
+    const { grupo, resto } = partirSubgrupoEmEdicao(nome);
     const canonico = grupo && (subgruposDaArea(e).find((g) => normalizar(g) === normalizar(grupo)) ?? grupo);
-    upEx(e.id, { nome: canonico ? `[${canonico}] ${nome}` : nome });
+    return nomeOuSemNome(comGrupo(canonico, resto.trim()));
+  };
+
+  /** Termina a edição aberta, seja pelo "pronto", por abrir outro cartão ou por sair da tela. */
+  const concluir = () => {
+    const e = edicao && exercicios.find((x) => x.id === edicao.id);
+    if (e && edicao) {
+      if (!semNome(edicao.nome)) renomearEx(e.id, nomeFinal(e, edicao.nome));
+      // sem nome nem nada anotado não serve para nada; o que já tinha nome fica com o de antes
+      else if (exercicioVazio(e)) delEx(e.id);
+      else if (semNome(e.nome)) renomearEx(e.id, nomeFinal(e, edicao.nome));
+    }
+    setEdicao(null);
     setSubgrupoNovo(null);
   };
 
-  /** Um nome que é só o colchete ainda não nomeia exercício nenhum. */
-  const semNome = (nome: string) => !partirSubgrupoEmEdicao(nome).resto.trim();
+  useAoSair((como) => {
+    if (como === "fechou") return concluir();
+    // o app foi para segundo plano e pode não voltar: guarda o nome, sem fechar o
+    // cartão. Um nome pela metade igual ao de outro exercício espera, para os
+    // treinos dos dois não se misturarem.
+    const e = edicao && exercicios.find((x) => x.id === edicao.id);
+    if (!e || !edicao || semNome(edicao.nome)) return;
+    const nome = nomeFinal(e, edicao.nome);
+    if (!exercicios.some((x) => x.id !== e.id && chaveNome(x.nome) === chaveNome(nome))) renomearEx(e.id, nome);
+  });
+
+  const abrirEdicao = (e: Exercicio) => {
+    concluir();
+    setEdicao({ id: e.id, nome: e.nome });
+  };
+
+  /** Troca só o colchete do nome, preservando o que já foi digitado depois dele. */
+  const trocarSubgrupo = (grupo: string | null) => {
+    if (edicao) mudarNome(comGrupo(grupo, partirSubgrupoEmEdicao(edicao.nome).resto.trimStart()));
+  };
 
   const termo = busca.trim();
   const buscando = termo !== "";
   // durante a busca, o exercício em edição continua visível mesmo se o nome
   // deixar de bater — senão o card sumiria embaixo do dedo ao renomear
-  const bate = (e: Exercicio) => !buscando || e.id === editando || acharTrecho(e.nome, termo) !== null;
+  const bate = (e: Exercicio) => !buscando || e.id === edicao?.id || acharTrecho(e.nome, termo) !== null;
   const achados = buscando ? exercicios.filter((e) => acharTrecho(e.nome, termo) !== null).length : 0;
 
   const novo = (area: AreaEx) => {
     const e: Exercicio = { id: uid(), area, nome: "" };
+    concluir();
     addEx(e);
-    abrirEdicao(e);
+    setEdicao({ id: e.id, nome: "" });
     setBusca("");
   };
 
@@ -227,8 +119,13 @@ export default function Exercicios({ exercicios, addEx, upEx, delEx, addFoto }: 
    * Linha de subgrupos no cartão de edição: os que a área já tem viram atalho,
    * para não ter de reescrever "[Glúteo]" à mão a cada exercício novo.
    */
-  const seletorSubgrupo = (e: Exercicio, corArea: string) => {
-    const atual = partirSubgrupoEmEdicao(e.nome).grupo;
+  const desistirDoSubgrupo = () => {
+    trocarSubgrupo(subgrupoNovo?.antes ?? null);
+    setSubgrupoNovo(null);
+  };
+
+  const seletorSubgrupo = (e: Exercicio, nome: string, corArea: string) => {
+    const atual = partirSubgrupoEmEdicao(nome).grupo;
     const existentes = subgruposDaArea(e);
     // o subgrupo recém-criado ainda não está na área: entra na lista assim mesmo
     const lista = atual && !existentes.some((g) => normalizar(g) === normalizar(atual))
@@ -259,32 +156,37 @@ export default function Exercicios({ exercicios, addEx, upEx, delEx, addFoto }: 
           <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
             {lista.map((g) =>
               botao(g, !!atual && normalizar(g) === normalizar(atual), () =>
-                trocarSubgrupo(e, !!atual && normalizar(g) === normalizar(atual) ? null : g), g)
+                trocarSubgrupo(!!atual && normalizar(g) === normalizar(atual) ? null : g), g)
             )}
-            {botao("+ novo", false, () => setSubgrupoNovo(""), "+novo")}
+            {botao("+ novo", false, () => setSubgrupoNovo({ valor: "", antes: atual }), "+novo")}
           </div>
         ) : (
           <div style={{ display: "flex", gap: 6 }}>
             <input
-              value={subgrupoNovo}
+              value={subgrupoNovo.valor}
               autoFocus
-              onChange={(ev) => setSubgrupoNovo(ev.target.value)}
+              onChange={(ev) => {
+                // vale desde a primeira letra: ninguém precisa lembrar do "ok"
+                const valor = ev.target.value.replace(/[[\]]/g, "");
+                setSubgrupoNovo({ ...subgrupoNovo, valor });
+                trocarSubgrupo(valor.trim() || subgrupoNovo.antes);
+              }}
               onKeyDown={(ev) => {
-                if (ev.key === "Enter" && subgrupoNovo.trim()) trocarSubgrupo(e, subgrupoNovo.trim());
-                if (ev.key === "Escape") setSubgrupoNovo(null);
+                if (ev.key === "Enter") setSubgrupoNovo(null);
+                if (ev.key === "Escape") desistirDoSubgrupo();
               }}
               placeholder="Novo subgrupo (ex: Glúteo)"
               aria-label="Nome do novo subgrupo"
               style={{ ...est.input, padding: "7px 10px", fontSize: 13 }}
             />
             <button
-              style={{ ...est.ghost, padding: "7px 11px", color: C.ink, borderColor: C.ink, opacity: subgrupoNovo.trim() ? 1 : 0.45 }}
-              disabled={!subgrupoNovo.trim()}
-              onClick={() => trocarSubgrupo(e, subgrupoNovo.trim())}
+              style={{ ...est.ghost, padding: "7px 11px", color: C.ink, borderColor: C.ink, opacity: subgrupoNovo.valor.trim() ? 1 : 0.45 }}
+              disabled={!subgrupoNovo.valor.trim()}
+              onClick={() => setSubgrupoNovo(null)}
             >
               ok
             </button>
-            <button style={{ ...est.ghost, padding: "7px 10px" }} onClick={() => setSubgrupoNovo(null)}>
+            <button style={{ ...est.ghost, padding: "7px 10px" }} aria-label="Desistir do novo subgrupo" onClick={desistirDoSubgrupo}>
               ×
             </button>
           </div>
@@ -295,26 +197,27 @@ export default function Exercicios({ exercicios, addEx, upEx, delEx, addFoto }: 
 
   /** O exercício na lista: cartão de edição quando aberto, botão quando não. */
   const renderItem = (e: Exercicio, corArea: string) =>
-    editando === e.id ? (
+    edicao?.id === e.id ? (
       <div key={e.id} style={{ ...est.card, padding: 12, marginBottom: 6, borderLeft: `3px solid ${corArea}` }}>
-        {seletorSubgrupo(e, corArea)}
+        {seletorSubgrupo(e, edicao.nome, corArea)}
         <input
-          value={partirSubgrupoEmEdicao(e.nome).resto}
-          autoFocus
+          value={partirSubgrupoEmEdicao(edicao.nome).resto}
+          // só num exercício novo: ao tocar num que já existe, o teclado cobriria o que se quer ver
+          autoFocus={semNome(e.nome)}
           onChange={(ev) => {
             // o colchete é do seletor acima; aqui digita-se só o nome. Digitar
             // "[Novo] " à mão continua valendo: vira subgrupo e sobe para lá.
-            const grupo = partirSubgrupoEmEdicao(e.nome).grupo;
-            const valor = ev.target.value.replace(/^\s+/, "");
-            upEx(e.id, { nome: grupo ? `[${grupo}] ${valor}` : valor });
+            const valor = ev.target.value.trimStart();
+            mudarNome(valor.startsWith("[") ? valor : comGrupo(partirSubgrupoEmEdicao(edicao.nome).grupo, valor));
           }}
           placeholder="Nome do exercício (ex: agachamento livre)"
           style={{ ...est.input, marginBottom: 8, fontWeight: 600 }}
         />
-        <input
+        <AreaTexto
           value={e.obs || ""}
-          onChange={(ev) => upEx(e.id, { obs: ev.target.value })}
+          onChange={(obs) => upEx(e.id, { obs })}
           placeholder="Observação de execução (opcional)"
+          aria-label="Observação de execução"
           style={{ ...est.input, marginBottom: 8, fontSize: 13 }}
         />
         <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>
@@ -323,7 +226,7 @@ export default function Exercicios({ exercicios, addEx, upEx, delEx, addFoto }: 
             onChange={(ev) => {
               const carga = ev.target.value;
               // a data acompanha a carga: sem carga, não há "última vez"
-              upEx(e.id, { carga, cargaEm: carga.trim() ? hojeIso() : undefined });
+              upEx(e.id, { carga, cargaEm: carga.trim() ? hojeIso : undefined });
             }}
             placeholder="Peso / carga (ex: 20 kg, placa 5)"
             aria-label="Peso ou carga do exercício"
@@ -334,26 +237,23 @@ export default function Exercicios({ exercicios, addEx, upEx, delEx, addFoto }: 
           )}
         </div>
         <div style={{ marginBottom: 10 }}>
-          <FotosExercicio ex={e} addFoto={addFoto} upEx={upEx} rotulo />
+          <FotosExercicio ex={{ ...e, nome: edicao.nome }} addFoto={addFoto} upEx={upEx} rotulo />
         </div>
         <div style={{ display: "flex", gap: 8 }}>
           <button
             style={{ flex: 1, padding: "9px", borderRadius: tema.raioP - 1, border: "none", background: C.ink, color: C.onDark, fontFamily: FONTE.mono, fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", cursor: "pointer" }}
-            onClick={() => {
-              // sem nome não serve para nada — nem quando só o subgrupo foi
-              // escolhido: descarta em vez de guardar um "[Glúteo]" solto
-              if (semNome(e.nome)) delEx(e.id);
-              fecharEdicao();
-            }}
+            onClick={concluir}
           >
             Pronto
           </button>
           <button
             style={{ ...est.ghost, color: C.aero, borderColor: C.aero }}
             onClick={() => {
-              if (semNome(e.nome) || confirm(`Excluir "${partirSubgrupo(e.nome).nome}"?`)) {
+              const nome = nomeOuSemNome(semNome(edicao.nome) ? e.nome : edicao.nome);
+              if (exercicioVazio({ ...e, nome: edicao.nome }) || confirm(`Excluir "${partirSubgrupo(nome).nome}"?`)) {
                 delEx(e.id);
-                fecharEdicao();
+                setEdicao(null);
+                setSubgrupoNovo(null);
               }
             }}
           >
@@ -374,7 +274,7 @@ export default function Exercicios({ exercicios, addEx, upEx, delEx, addFoto }: 
       >
         <span style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
           {/* o subgrupo já é o título da seção: o nome aparece sem o colchete */}
-          <span style={{ fontWeight: 600, flex: 1 }}>{nomeRealcado(partirSubgrupo(e.nome).nome, corArea)}</span>
+          <span style={{ fontWeight: 600, flex: 1 }}>{nomeRealcado(partirSubgrupo(nomeOuSemNome(e.nome)).nome, corArea)}</span>
           {(e.carga || "").trim() && (
             <span style={{ ...est.num, fontSize: 11, color: C.ink, flexShrink: 0, border: `1px solid ${C.line}`, borderRadius: 4, padding: "2px 6px" }}>
               {e.carga}
@@ -383,6 +283,7 @@ export default function Exercicios({ exercicios, addEx, upEx, delEx, addFoto }: 
           {!!e.fotos?.length && (
             <FotoImg
               foto={e.fotos[0]}
+              mini
               style={{ width: 30, height: 30, flexShrink: 0, alignSelf: "center", objectFit: "cover", borderRadius: 4, border: `1px solid ${C.line}` }}
             />
           )}
@@ -455,7 +356,7 @@ export default function Exercicios({ exercicios, addEx, upEx, delEx, addFoto }: 
         if (buscando && itens.length === 0) return null;
         const t = tipoDaArea(area.id);
         const corArea = t ? cor(t) : C.soft;
-        const { soltos, secoes } = repartirPorSubgrupo(itens, nomeEstavel);
+        const { soltos, secoes } = repartirPorSubgrupo(itens);
         return (
           <div key={area.id} style={{ marginBottom: 18 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>

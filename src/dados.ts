@@ -1,8 +1,13 @@
 import type { Agendamento, AreaEx, Cat, Cores, Dados, DiaInfo, Exercicio, Repet, TemaId, Tipo, TreinoSalvo } from "./types";
-import { EH_FOTO, LIMITE_FOTO_CHARS, MAX_FOTOS } from "./fotos";
+import { EH_FOTO, LIMITE_FOTO_CHARS, MAX_FOTOS } from "./fotos.ts";
+import {
+  chaveNome, ehItem, indiceDoCatalogo, partesDaLinha, partirSubgrupoEmEdicao, semNome, trocarNomeDaLinha,
+} from "./treino-texto.ts";
 
 export const KEY = "consistentfit-v1";
 const KEY_ANTIGA = "treinos-v1";
+/** cópia intocada de dados que não puderam ser lidos (ver `carregar`) */
+const KEY_ILEGIVEL = "consistentfit-ilegivel";
 
 export const VAZIO: Dados = {
   dias: {}, agendamentos: [], salvos: [], exercicios: [], metaAno: 0, anotacoes: "",
@@ -17,16 +22,65 @@ export const iso = (y: number, m: number, d: number) =>
 export const parseIso = (k: string) =>
   new Date(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10));
 
+/** A data de hoje, "AAAA-MM-DD", no fuso do aparelho. */
+export const hojeIso = () => {
+  const d = new Date();
+  return iso(d.getFullYear(), d.getMonth(), d.getDate());
+};
+
+/** Um dia só com nota (descanso, viagem) não é dia treinado. */
+export const treinou = (d: DiaInfo | undefined): boolean => !!d && !!(d.f || d.c || d.a);
+
+/** Um exercício sem nome só vale a pena guardar se já tem alguma coisa anotada. */
+export const exercicioVazio = (e: Exercicio): boolean =>
+  semNome(e.nome) && !e.obs?.trim() && !e.carga?.trim() && !e.fotos?.length;
+
+/** O nome a guardar: quem tem coisas anotadas mas ficou sem nome não pode virar um cartão mudo. */
+export const nomeOuSemNome = (nome: string): string => {
+  if (!semNome(nome)) return nome.trim();
+  const { grupo } = partirSubgrupoEmEdicao(nome);
+  return grupo ? `[${grupo}] Sem nome` : "Sem nome";
+};
+
+const ehObj = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** Interpreta o que está gravado, ou lança se não for um registro do app. */
+function interpretar(raw: string): Dados {
+  const lido: unknown = JSON.parse(raw);
+  if (!ehObj(lido)) throw new Error("formato inesperado");
+  const d = { ...VAZIO, ...(lido as Partial<Dados>) };
+  // um tema inválido (versão antiga, arquivo editado à mão) deixaria a tela sem cor
+  if (!TEMAS_VALIDOS.includes(d.tema)) d.tema = VAZIO.tema;
+  if (!ehObj(d.cores)) d.cores = {};
+  if (!ehObj(d.dias)) d.dias = {};
+  if (!Array.isArray(d.agendamentos)) d.agendamentos = [];
+  if (!Array.isArray(d.salvos)) d.salvos = [];
+  // o app pode ter fechado no meio de um cadastro: o cartão em branco sai, o que tem conteúdo ganha título
+  d.exercicios = (Array.isArray(d.exercicios) ? d.exercicios : [])
+    .filter((e) => !exercicioVazio(e))
+    .map((e) => (semNome(e.nome) ? { ...e, nome: nomeOuSemNome(e.nome) } : e));
+  return d;
+}
+
 export function carregar(): Dados {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
-      const d = { ...VAZIO, ...(JSON.parse(raw) as Partial<Dados>) };
-      // um tema inválido (versão antiga, arquivo editado à mão) deixaria a tela sem cor
-      if (!["papel", "carbono", "nevoa", "fita"].includes(d.tema)) d.tema = VAZIO.tema;
-      if (typeof d.cores !== "object" || d.cores === null) d.cores = {};
-      if (!Array.isArray(d.exercicios)) d.exercicios = [];
-      return d;
+      try {
+        return interpretar(raw);
+      } catch {
+        // Nunca deixar o app vazio gravar por cima do que não se conseguiu ler:
+        // o original vai para outra chave, e a tela avisa e oferece a cópia.
+        try {
+          localStorage.setItem(KEY_ILEGIVEL, raw);
+        } catch {
+          // não cabem os dois: a cópia toma o lugar do original
+          localStorage.removeItem(KEY);
+          localStorage.setItem(KEY_ILEGIVEL, raw);
+        }
+        return VAZIO;
+      }
     }
 
     // migração do app antigo (musculação → força, cardio → aeróbico)
@@ -45,13 +99,30 @@ export function carregar(): Dados {
       return { ...VAZIO, dias, anotacoes };
     }
   } catch {
-    // dados corrompidos ou storage indisponível: começa vazio
+    // storage indisponível: começa vazio
   }
   return VAZIO;
 }
 
 export function salvar(dados: Dados) {
   localStorage.setItem(KEY, JSON.stringify(dados));
+}
+
+/** O registro que `carregar` não conseguiu ler e guardou à parte, se houver. */
+export function dadosIlegiveis(): string | null {
+  try {
+    return localStorage.getItem(KEY_ILEGIVEL);
+  } catch {
+    return null;
+  }
+}
+
+export function esquecerIlegiveis() {
+  try {
+    localStorage.removeItem(KEY_ILEGIVEL);
+  } catch {
+    // sem storage não há o que esquecer
+  }
 }
 
 const inicioSemana = (d: Date) => {
@@ -61,18 +132,85 @@ const inicioSemana = (d: Date) => {
   return x;
 };
 
+export const repeteNaSemana = (r: Repet) => r === "semanal" || r === "quinzenal";
+
 export function agendadosNoDia(ags: Agendamento[], k: string): Agendamento[] {
   const d = parseIso(k);
+  // dia 31 num mês de 30: vale o último dia do mês, senão o mês ficaria sem treino
+  const ultimoDoMes = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
   return ags.filter((a) => {
     const ini = parseIso(a.inicio);
     if (d < ini) return false;
     if (a.repet === "nunca") return k === a.inicio;
-    if (a.repet === "mensal") return d.getDate() === ini.getDate();
+    if (a.repet === "mensal") return d.getDate() === Math.min(ini.getDate(), ultimoDoMes);
     if (!a.diasSemana.includes(d.getDay())) return false;
     if (a.repet === "semanal") return true;
     const semanas = Math.round((inicioSemana(d).getTime() - inicioSemana(ini).getTime()) / 604800000);
     return semanas % 2 === 0;
   });
+}
+
+/**
+ * O que gravar ao trocar a repetição de um treino enquanto se está no dia `k`:
+ * a regra nova tem de incluir esse dia. "Só neste dia", escolhido no dia 22,
+ * vale para o 22 — e não para a data em que a repetição tinha começado.
+ */
+export function patchRepeticao(
+  a: Agendamento, repet: Repet, k: string
+): Pick<Agendamento, "repet" | "diasSemana" | "inicio"> {
+  const diaSem = parseIso(k).getDay();
+  let diasSemana = a.diasSemana;
+  if (repeteNaSemana(repet) && !diasSemana.includes(diaSem)) {
+    // vindo de "só neste dia"/"todo mês", os dias guardados são só o resto de uma escolha antiga
+    diasSemana = repeteNaSemana(a.repet) ? [...diasSemana, diaSem].sort() : [diaSem];
+  }
+  // mantém o começo original sempre que der; na semana ímpar de um quinzenal, o começo anda uma semana
+  const ini = parseIso(a.inicio);
+  const mais7 = new Date(ini.getFullYear(), ini.getMonth(), ini.getDate() + 7);
+  const umaSemanaDepois = iso(mais7.getFullYear(), mais7.getMonth(), mais7.getDate());
+  const inicio = [a.inicio, umaSemanaDepois].find(
+    (i) => agendadosNoDia([{ ...a, repet, diasSemana, inicio: i }], k).length > 0
+  ) ?? k;
+  return { repet, diasSemana, inicio };
+}
+
+/**
+ * Troca o nome de um exercício e leva a mudança para os treinos (agendados e
+ * salvos) e para as marcações de feito, que guardam o nome por extenso: sem
+ * isso, mudar o subgrupo no catálogo desligaria peso, observação e fotos dos
+ * treinos prontos.
+ */
+export function renomearExercicio(dados: Dados, id: string, para: string): Dados {
+  const de = dados.exercicios.find((e) => e.id === id)?.nome;
+  if (de === undefined || de === para) return dados;
+  const exercicios = dados.exercicios.map((e) => (e.id === id ? { ...e, nome: para } : e));
+
+  // o nome antigo era de dois exercícios: não dá para saber de qual deles o treino fala
+  const ambiguo = dados.exercicios.some((e) => e.id !== id && chaveNome(e.nome) === chaveNome(de));
+  if (semNome(de) || semNome(para) || ambiguo) return { ...dados, exercicios };
+
+  // procura pelo catálogo de antes, para pegar também as linhas ligadas de forma tolerante
+  const achar = indiceDoCatalogo(dados.exercicios);
+  const ehEle = (nome: string) => achar(nome)?.id === id;
+
+  const noTexto = (texto: string) =>
+    texto.split("\n")
+      .map((l) => (ehItem(l) && ehEle(partesDaLinha(l).nome) ? trocarNomeDaLinha(l, para) : l))
+      .join("\n");
+
+  return {
+    ...dados,
+    exercicios,
+    agendamentos: dados.agendamentos.map((a) => ({ ...a, texto: noTexto(a.texto) })),
+    salvos: dados.salvos.map((s) => ({ ...s, texto: noTexto(s.texto) })),
+    dias: Object.fromEntries(
+      Object.entries(dados.dias).map(([k, d]) =>
+        d.feitos?.some(ehEle)
+          ? [k, { ...d, feitos: [...new Set(d.feitos.map((n) => (ehEle(n) ? chaveNome(para) : n)))] }]
+          : [k, d]
+      )
+    ),
+  };
 }
 
 /* ---------- backup: exportar e importar ---------- */
@@ -86,32 +224,33 @@ const AREAS_EX: AreaEx[] = ["inferiores", "core", "peito", "ombro", "biceps", "t
 const TEMAS_VALIDOS: TemaId[] = ["papel", "carbono", "nevoa", "fita"];
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
-const ehObj = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
-
 export function nomeArquivoBackup(d = new Date()): string {
   return `consistentfit-${iso(d.getFullYear(), d.getMonth(), d.getDate())}.json`;
 }
 
 export function baixarBackup(dados: Dados) {
-  const conteudo = JSON.stringify(
+  baixarArquivo(nomeArquivoBackup(), JSON.stringify(
     { app: "consistentfit", versao: VERSAO_BACKUP, exportadoEm: new Date().toISOString(), dados },
     null,
     2
-  );
+  ));
+}
+
+export function baixarArquivo(nome: string, conteudo: string) {
   const url = URL.createObjectURL(new Blob([conteudo], { type: "application/json" }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = nomeArquivoBackup();
+  a.download = nome;
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  // com folga: um backup com fotos é grande, e soltar o endereço cedo demais cortaria o download
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 export interface ResultadoImport {
   dados: Dados;
-  resumo: { dias: number; agendamentos: number; salvos: number };
+  resumo: { dias: number; agendamentos: number; salvos: number; exercicios: number };
   descartados: number;
 }
 
@@ -208,19 +347,19 @@ export function lerBackup(texto: string): ResultadoImport | null {
   const exercicios: Exercicio[] = [];
   if (Array.isArray(raiz.exercicios)) {
     raiz.exercicios.forEach((e) => {
-      if (!ehObj(e) || !AREAS_EX.includes(e.area as AreaEx) || typeof e.nome !== "string" || !e.nome.trim()) {
+      if (!ehObj(e) || !AREAS_EX.includes(e.area as AreaEx) || typeof e.nome !== "string") {
         descartados++;
         return;
       }
       const carga = typeof e.carga === "string" && e.carga.trim() ? e.carga.slice(0, 60) : undefined;
       // só entram data URIs de imagem: o valor vai direto para um <img src>
-      const fotos = Array.isArray(e.fotos)
-        ? e.fotos
-            .filter((f): f is string => typeof f === "string" && f.length <= LIMITE_FOTO_CHARS && EH_FOTO.test(f))
-            .slice(0, MAX_FOTOS)
-        : [];
-      exercicios.push({
-        id: idUnico(e.id),
+      const brutas: unknown[] = Array.isArray(e.fotos) ? e.fotos : [];
+      const fotos = brutas
+        .filter((f): f is string => typeof f === "string" && f.length <= LIMITE_FOTO_CHARS && EH_FOTO.test(f))
+        .slice(0, MAX_FOTOS);
+      descartados += brutas.length - fotos.length;
+      const lido: Exercicio = {
+        id: "",
         area: e.area as AreaEx,
         nome: e.nome,
         obs: typeof e.obs === "string" && e.obs.trim() ? e.obs : undefined,
@@ -228,7 +367,9 @@ export function lerBackup(texto: string): ResultadoImport | null {
         // a data só faz sentido acompanhando uma carga
         cargaEm: carga && typeof e.cargaEm === "string" && CHAVE_DIA.test(e.cargaEm) ? e.cargaEm : undefined,
         fotos: fotos.length ? fotos : undefined,
-      });
+      };
+      if (exercicioVazio(lido)) descartados++;
+      else exercicios.push({ ...lido, id: idUnico(e.id) });
     });
   }
 
@@ -251,7 +392,12 @@ export function lerBackup(texto: string): ResultadoImport | null {
       tema: TEMAS_VALIDOS.includes(raiz.tema as TemaId) ? (raiz.tema as TemaId) : "papel",
       cores,
     },
-    resumo: { dias: Object.keys(dias).length, agendamentos: agendamentos.length, salvos: salvos.length },
+    resumo: {
+      dias: Object.values(dias).filter(treinou).length,
+      agendamentos: agendamentos.length,
+      salvos: salvos.length,
+      exercicios: exercicios.length,
+    },
     descartados,
   };
 }

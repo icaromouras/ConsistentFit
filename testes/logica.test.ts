@@ -1,0 +1,215 @@
+/**
+ * Testes da lógica pura (texto do treino, agenda, renomeação, backup).
+ * Rodam com o próprio Node, sem dependência nenhuma: npm test
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  anunciosDeSubgrupo, ehItem, indiceDoCatalogo, nomesDoTreino, partesDaLinha, partirSubgrupo, progresso,
+} from "../src/treino-texto.ts";
+import { agendadosNoDia, patchRepeticao, renomearExercicio, lerBackup, VAZIO } from "../src/dados.ts";
+import { inserirNoTexto, sugerirCategoria, tiposDoTexto } from "../src/areas.ts";
+import {
+  abrirLinha, arrumarTexto, escreverLinha, juntarTreino, removerLinha, removerSecao, temTreino, textoDaLinha, tirarTreino,
+} from "../src/montagem.ts";
+import type { Agendamento, Dados, Exercicio } from "../src/types.ts";
+
+const ag = (extra: Partial<Agendamento> = {}): Agendamento => ({
+  id: "a", texto: "PEITO\n- Supino", tipos: ["f"], inicio: "2026-12-01", repet: "semanal", diasSemana: [2], ...extra,
+});
+const ex = (nome: string, extra: Partial<Exercicio> = {}): Exercicio => ({ id: nome, area: "peito", nome, ...extra });
+const caiEm = (a: Agendamento, k: string) => agendadosNoDia([a], k).length === 1;
+
+test("separa nome e séries pelo travessão, mesmo com hífen no nome", () => {
+  assert.deepEqual(partesDaLinha("- Supino reto — 4x10"), { nome: "Supino reto", detalhe: "4x10" });
+  assert.deepEqual(partesDaLinha("- Remada - pegada neutra — 3x12"), { nome: "Remada - pegada neutra", detalhe: "3x12" });
+  assert.deepEqual(partesDaLinha("- Supino reto — "), { nome: "Supino reto", detalhe: "" });
+});
+
+test("reconhece as séries do jeito que se digita no celular", () => {
+  assert.deepEqual(partesDaLinha("- Supino reto - 4x10"), { nome: "Supino reto", detalhe: "4x10" });
+  assert.deepEqual(partesDaLinha("- Supino reto – 4x10"), { nome: "Supino reto", detalhe: "4x10" });
+  assert.deepEqual(partesDaLinha("- Supino reto: 4x10"), { nome: "Supino reto", detalhe: "4x10" });
+  assert.deepEqual(partesDaLinha("- Supino reto 4x10"), { nome: "Supino reto", detalhe: "4x10" });
+  assert.deepEqual(partesDaLinha("- Paralelas 3x até a falha"), { nome: "Paralelas", detalhe: "3x até a falha" });
+  assert.deepEqual(partesDaLinha("- Leg press 45 - 4x12"), { nome: "Leg press 45", detalhe: "4x12" });
+  assert.deepEqual(partesDaLinha("- Mobilidade 90/90 2x8"), { nome: "Mobilidade 90/90", detalhe: "2x8" });
+});
+
+test("não inventa séries onde não há", () => {
+  for (const nome of ["Remada - pegada neutra", "Leg press 45°", "Supino 8–12 reps", "Treino das 12:30", "Extensão de tríceps", "Agachamento 1/2", "[Médio] Supino reto"]) {
+    assert.deepEqual(partesDaLinha(`- ${nome}`), { nome, detalhe: "" });
+  }
+});
+
+test("aceita os marcadores de lista de quem cola de outro app", () => {
+  assert.ok(ehItem("- Supino") && ehItem("• Supino") && ehItem("  – Supino"));
+  assert.ok(!ehItem("PEITO") && !ehItem("*PEITO*") && !ehItem(""));
+  assert.equal(partesDaLinha("• Supino — 4x10").nome, "Supino");
+  assert.deepEqual(progresso("PEITO\n• Supino — 4x10\n- Crucifixo", ["supino"]), { total: 2, feitos: 1 });
+});
+
+test("um treino acha o exercício mesmo se o subgrupo mudou ou o acento difere", () => {
+  const achar = indiceDoCatalogo([ex("[Médio] Supino reto"), ex("Rosca direta")]);
+  for (const n of ["[Médio] Supino reto", "[medio] supino reto", "[Superior] Supino reto", "Supino reto", " SUPINO  RETO "]) {
+    assert.equal(achar(n)?.nome, "[Médio] Supino reto", n);
+  }
+  assert.equal(achar("Supino"), undefined);
+  assert.equal(achar(""), undefined);
+});
+
+test("na dúvida entre dois exercícios, não liga a nenhum", () => {
+  const achar = indiceDoCatalogo([ex("[Lateral] Elevação"), ex("[Frontal] Elevação")]);
+  assert.equal(achar("[Lateral] Elevação")?.nome, "[Lateral] Elevação");
+  assert.equal(achar("Elevação"), undefined);
+});
+
+test("cada seção anuncia os seus subgrupos, uma vez por sequência", () => {
+  const l = "PEITO\n- [Superior] A\n- [Superior] B\n- [Médio] C\n\nOMBRO\n- [Superior] D\n- E".split("\n");
+  assert.deepEqual(anunciosDeSubgrupo(l), [null, "Superior", null, "Médio", null, null, "Superior", null]);
+  assert.deepEqual(partirSubgrupo("[Superior]"), { grupo: null, nome: "[Superior]" });
+});
+
+test("treino mensal no dia 31 cai no último dia dos meses curtos", () => {
+  const a = ag({ repet: "mensal", inicio: "2026-10-31" });
+  assert.ok(caiEm(a, "2026-10-31") && caiEm(a, "2026-11-30") && caiEm(a, "2026-12-31") && caiEm(a, "2027-02-28") && caiEm(a, "2028-02-29"));
+  assert.ok(!caiEm(a, "2026-12-30") && !caiEm(a, "2027-02-27") && !caiEm(a, "2026-09-30"));
+  const b = ag({ repet: "mensal", inicio: "2026-10-15" });
+  assert.ok(caiEm(b, "2026-11-15") && !caiEm(b, "2026-11-30"));
+});
+
+test("quinzenal alterna as semanas, inclusive na virada do ano", () => {
+  const a = ag({ repet: "quinzenal", inicio: "2026-12-01" });
+  assert.deepEqual(["2026-12-01", "2026-12-08", "2026-12-15", "2026-12-22", "2026-12-29", "2027-01-05", "2027-01-12"].filter((k) => caiEm(a, k)),
+    ["2026-12-01", "2026-12-15", "2026-12-29", "2027-01-12"]);
+});
+
+test("trocar a repetição mantém o treino no dia em que se está", () => {
+  for (const repet of ["nunca", "semanal", "quinzenal", "mensal"] as const) {
+    for (const de of ["nunca", "semanal", "quinzenal", "mensal"] as const) {
+      // terça 22/dez cai em semana ímpar do quinzenal; sexta 1º/jan cai em outro dia da semana
+      for (const [k, dias] of [["2026-12-22", [2]], ["2027-01-01", [2, 5]]] as const) {
+        const a = ag({ repet: de, diasSemana: [...dias] });
+        const novo = { ...a, ...patchRepeticao(a, repet, k) };
+        assert.equal(novo.repet, repet);
+        assert.ok(caiEm(novo, k), `de ${de} para ${repet}, visto em ${k}`);
+      }
+    }
+  }
+});
+
+test("trocar a repetição preserva o começo quando pode", () => {
+  assert.equal({ ...ag(), ...patchRepeticao(ag(), "semanal", "2026-12-22") }.inicio, "2026-12-01");
+  assert.equal({ ...ag(), ...patchRepeticao(ag(), "quinzenal", "2026-12-15") }.inicio, "2026-12-01");
+  assert.equal({ ...ag(), ...patchRepeticao(ag(), "nunca", "2026-12-22") }.inicio, "2026-12-22");
+});
+
+const base = (): Dados => ({
+  ...VAZIO,
+  exercicios: [ex("[Médio] Supino reto", { id: "e1" }), ex("Crucifixo", { id: "e2" })],
+  agendamentos: [ag({ texto: "PEITO\n- [Médio] Supino reto — 4x10\n- Crucifixo — 3x12" })],
+  salvos: [{ id: "s", cat: "peito", nome: "A", texto: "PEITO\n- Supino reto - 4x8\nSupino reto é o principal" }],
+  dias: { "2026-12-01": { f: true, feitos: ["[médio] supino reto", "crucifixo"] }, "2026-12-08": { feitos: ["supino reto"] } },
+});
+
+test("renomear no catálogo leva junto treinos e marcações de feito", () => {
+  const r = renomearExercicio(base(), "e1", "[Superior] Supino inclinado");
+  assert.deepEqual(r.exercicios.map((e) => e.nome), ["[Superior] Supino inclinado", "Crucifixo"]);
+  assert.equal(r.agendamentos[0].texto, "PEITO\n- [Superior] Supino inclinado — 4x10\n- Crucifixo — 3x12");
+  // o treino antigo, sem subgrupo, era o mesmo exercício; o texto livre não é item e fica como está
+  assert.equal(r.salvos[0].texto, "PEITO\n- [Superior] Supino inclinado - 4x8\nSupino reto é o principal");
+  assert.deepEqual(r.dias["2026-12-01"].feitos, ["[superior] supino inclinado", "crucifixo"]);
+  assert.deepEqual(r.dias["2026-12-08"].feitos, ["[superior] supino inclinado"]);
+  assert.equal(r.dias["2026-12-01"].f, true);
+});
+
+test("renomear não mexe em nada quando dois exercícios têm o mesmo nome", () => {
+  const d = base();
+  d.exercicios.push(ex("Prancha", { id: "p1", area: "core" }), ex("Prancha", { id: "p2", area: "mobilidade" }));
+  d.salvos[0].texto = "CORE\n- Prancha";
+  const r = renomearExercicio(d, "p2", "Prancha lateral");
+  assert.equal(r.exercicios[3].nome, "Prancha lateral");
+  assert.equal(r.salvos[0].texto, "CORE\n- Prancha");
+});
+
+test("batizar um exercício novo não toca nos treinos", () => {
+  const d = base();
+  d.exercicios.push(ex("", { id: "novo" }));
+  const r = renomearExercicio(d, "novo", "Supino reto");
+  assert.equal(r.exercicios[2].nome, "Supino reto");
+  assert.equal(r.salvos, d.salvos);
+});
+
+test("nomes do treino: só os itens, na chave usada para marcar feito", () => {
+  assert.deepEqual(nomesDoTreino("PEITO\n- [Médio] Supino — 4x10\ntexto\n- Crucifixo"), ["[médio] supino", "crucifixo"]);
+});
+
+test("inserir agrupa por área e subgrupo", () => {
+  let t = inserirNoTexto("", "peito", "[Superior] Inclinado");
+  t = inserirNoTexto(t, "costas", "Remada");
+  t = inserirNoTexto(t, "peito", "[Médio] Reto");
+  t = inserirNoTexto(t, "peito", "[Superior] Crucifixo");
+  t = inserirNoTexto(t, "peito", "Flexão");
+  assert.equal(t, "PEITO\n- Flexão — \n- [Superior] Inclinado — \n- [Superior] Crucifixo — \n- [Médio] Reto — \n\nCOSTAS\n- Remada — ");
+  assert.equal(sugerirCategoria(t), "combinado");
+  assert.deepEqual(tiposDoTexto("CORE\n- x\n\nPEITO\n- y"), ["f", "c"]);
+});
+
+test("backup: conta só dias treinados, conta exercícios e avisa o que descartou", () => {
+  const r = lerBackup(JSON.stringify({ dados: { ...base(), dias: { "2026-12-01": { f: true }, "2026-12-02": { nota: "descanso" } },
+    exercicios: [ex("A"), ex(""), ex("B", { id: "b", fotos: ["data:image/svg+xml;base64,AAAA", "data:image/jpeg;base64,AAAA"] })] } }));
+  assert.ok(r);
+  assert.deepEqual(r.resumo, { dias: 1, agendamentos: 1, salvos: 1, exercicios: 2 });
+  assert.equal(Object.keys(r.dados.dias).length, 2);
+  assert.equal(r.dados.exercicios[1].fotos?.length, 1);
+  assert.equal(r.descartados, 2); // o exercício sem nome e a foto em formato não aceito
+  assert.equal(lerBackup("{}"), null);
+  assert.equal(lerBackup("isto não é json"), null);
+});
+
+test("juntar um treino salvo marca, e tirar desfaz", () => {
+  const peito = { id: "p", cat: "peito" as const, nome: "Peito 1", texto: "PEITO\n- [Médio] Supino — 4x10\n- Crucifixo — 3x12" };
+  const biceps = { id: "b", cat: "biceps" as const, nome: "Bíceps", texto: "- Rosca direta — 4x10" };
+  const corrida = { id: "c", cat: "aerobico" as const, nome: "Corrida leve", texto: "5 km em ritmo de conversa" };
+  let t = juntarTreino("", peito);
+  t = juntarTreino(t, biceps);
+  t = juntarTreino(t, corrida);
+  assert.equal(t, "PEITO\n- [Médio] Supino — 4x10\n- Crucifixo — 3x12\n\nBÍCEPS\n- Rosca direta — 4x10\n\nAERÓBICO\n5 km em ritmo de conversa");
+  assert.ok(temTreino(t, peito) && temTreino(t, biceps) && temTreino(t, corrida));
+  // mudar as séries não desmarca; tirar um exercício, sim
+  assert.ok(temTreino(t.replace("3x12", "3x15 leve"), peito));
+  assert.ok(!temTreino(t.replace("- Crucifixo — 3x12\n", ""), peito));
+  assert.equal(tirarTreino(t, corrida), "PEITO\n- [Médio] Supino — 4x10\n- Crucifixo — 3x12\n\nBÍCEPS\n- Rosca direta — 4x10");
+  assert.equal(tirarTreino(tirarTreino(t, corrida), peito), "BÍCEPS\n- Rosca direta — 4x10");
+  assert.ok(!temTreino("", peito));
+});
+
+test("desmarcar um treino tira uma ocorrência só do que ele divide com outro", () => {
+  const a = { id: "a", cat: "peito" as const, nome: "A", texto: "PEITO\n- Supino — 4x10\n- Crucifixo — 3x12" };
+  const b = { id: "b", cat: "peito" as const, nome: "B", texto: "PEITO\n- Supino — 5x5\n- Paralelas — 3x8" };
+  const t = juntarTreino(juntarTreino("", a), b);
+  assert.equal(tirarTreino(t, a), "PEITO\n- Supino — 5x5\n- Paralelas — 3x8");
+  assert.ok(temTreino(tirarTreino(t, a), b));
+});
+
+test("ajustar uma linha esconde o colchete e o devolve ao gravar", () => {
+  const t = "PEITO\n- [Médio] Supino reto — \n- Crucifixo\n5 km leve";
+  const l = abrirLinha(t, 1);
+  assert.equal(l.valor, "Supino reto — ");
+  assert.equal(escreverLinha(t, l, "Supino reto — 4x10").split("\n")[1], "- [Médio] Supino reto — 4x10");
+  assert.equal(escreverLinha(t, l, "[Superior] Supino — 4x10").split("\n")[1], "- [Superior] Supino — 4x10");
+  // esvaziar some com a linha na hora de guardar, sem mexer nas outras enquanto se digita
+  const vazia = escreverLinha(t, l, "");
+  assert.equal(vazia.split("\n").length, 4);
+  assert.equal(arrumarTexto(vazia), "PEITO\n- Crucifixo\n5 km leve");
+  // o título segue sendo título, e a linha livre não vira exercício
+  assert.equal(escreverLinha(t, abrirLinha(t, 0), "Peito e ombro").split("\n")[0], "PEITO E OMBRO");
+  assert.equal(escreverLinha(t, abrirLinha(t, 3), "6 km leve").split("\n")[3], "6 km leve");
+  assert.equal(textoDaLinha("- [Glúteo] Abdução — 3x15"), "Abdução — 3x15");
+  assert.equal(textoDaLinha("- [Glúteo] Abdução — "), "Abdução");
+});
+
+test("tirar a última linha de uma seção leva o título junto", () => {
+  assert.equal(removerLinha("PEITO\n- A\n\nCORE\n- B", 1), "CORE\n- B");
+  assert.equal(removerSecao("PEITO\n- A\n- B\n\nCORE\n- C", 0), "CORE\n- C");
+});

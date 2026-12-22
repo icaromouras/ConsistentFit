@@ -1,6 +1,11 @@
 import type { Tipo } from "../types";
 import { MES_CURTO } from "../temas";
 import { useTema } from "../tema-ctx";
+import { parseIso } from "../dados";
+
+/** Dias entre duas datas, sem tropeçar no horário de verão. */
+const diasEntre = (a: Date, b: Date) =>
+  Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 86400000);
 
 export interface TotaisAno {
   f: number; c: number; a: number; dias: number;
@@ -10,6 +15,7 @@ export interface TotaisAno {
 interface Props {
   totais: TotaisAno;
   ano: number;
+  hojeIso: string;
   mudarAno: (delta: number) => void;
   metaAno: number;
   setMeta: (n: number) => void;
@@ -17,18 +23,16 @@ interface Props {
   setAnotacoes: (t: string) => void;
 }
 
-export default function Ano({ totais, ano, mudarAno, metaAno, setMeta, anotacoes, setAnotacoes }: Props) {
+export default function Ano({ totais, ano, hojeIso, mudarAno, metaAno, setMeta, anotacoes, setAnotacoes }: Props) {
   const { C, est, tipos } = useTema();
-  const hoje = new Date();
+  const hoje = parseIso(hojeIso);
   const escala = Math.max(12, ...totais.porMes.map((x) => x.f + x.c + x.a));
   const pct = metaAno > 0 ? Math.min(100, (totais.dias / metaAno) * 100) : 0;
 
-  const inicioAno = new Date(ano, 0, 1).getTime();
-  const diasPassados = ano < hoje.getFullYear() ? 366
-    : ano > hoje.getFullYear() ? 0
-    : Math.floor((hoje.getTime() - inicioAno) / 86400000) + 1;
-  const esperado = metaAno > 0 ? Math.round((metaAno * diasPassados) / 366) : 0;
-  const delta = totais.dias - esperado;
+  const corrente = ano === hoje.getFullYear();
+  const diasNoAno = diasEntre(new Date(ano, 0, 1), new Date(ano + 1, 0, 1));
+  const diasPassados = diasEntre(new Date(ano, 0, 1), hoje) + 1;
+  const delta = totais.dias - Math.round((metaAno * diasPassados) / diasNoAno);
 
   return (
     <>
@@ -64,7 +68,7 @@ export default function Ano({ totais, ano, mudarAno, metaAno, setMeta, anotacoes
             </div>
             <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6 }}>
               <span style={{ ...est.eyebrow, fontSize: 10 }}>{Math.round(pct)}% de {metaAno}</span>
-              {diasPassados > 0 && diasPassados < 366 && (
+              {corrente && (
                 <span style={{ ...est.eyebrow, fontSize: 10, color: delta >= 0 ? C.ink : C.aero }}>
                   {delta === 0 ? "no ritmo" : delta > 0 ? `${delta} à frente` : `${-delta} atrás`}
                 </span>

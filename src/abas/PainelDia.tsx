@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import type { Agendamento, Cat, DiaInfo, Exercicio, Repet, TreinoSalvo } from "../types";
-import { DIA_CURTO, FONTE, MESES, SEM } from "../temas";
+import { DIA_CURTO, DIA_LONGO, FONTE, MESES, SEM } from "../temas";
 import { useTema } from "../tema-ctx";
-import { parseIso, uid } from "../dados";
+import { agendadosNoDia, parseIso, patchRepeticao, repeteNaSemana, uid } from "../dados";
 import { GRUPOS, ROT_CAT } from "../categorias";
-import ModalTreino from "./ModalTreino";
+import { sugerirCategoria, tiposDoTexto } from "../areas";
+import { arrumarTexto } from "../montagem";
+import { useRascunho } from "../ganchos";
 import { ehLinhaCabecalho, partesDaLinha, partirSubgrupo, progresso } from "../treino-texto";
+import ModalTreino from "./ModalTreino";
 import MontarTreino from "./MontarTreino";
-import { sugerirCategoria, tiposDoTexto } from "./Exercicios";
 
 const ROT_REPET: Record<Repet, string> = {
   nunca: "",
@@ -16,10 +18,18 @@ const ROT_REPET: Record<Repet, string> = {
   mensal: "todo mês",
 };
 
+/** O treino que está sendo montado e ainda não foi salvo. */
+interface Rascunho {
+  texto: string;
+  repet: Repet;
+  diasSemana: number[];
+}
+
 interface Props {
   k: string;
   dia: DiaInfo;
-  ags: Agendamento[];
+  /** todos os agendamentos, não só os do dia: o que está em edição pode deixar de cair nele */
+  agendamentos: Agendamento[];
   salvos: TreinoSalvo[];
   exercicios: Exercicio[];
   setDia: (k: string, patch: Partial<DiaInfo>) => void;
@@ -31,7 +41,7 @@ interface Props {
   addFoto: (id: string, foto: string) => Promise<string | null>;
 }
 
-export default function PainelDia({ k, dia, ags, salvos, exercicios, setDia, addAg, upAg, delAg, addSalvo, upEx, addFoto }: Props) {
+export default function PainelDia({ k, dia, agendamentos, salvos, exercicios, setDia, addAg, upAg, delAg, addSalvo, upEx, addFoto }: Props) {
   const { C, est, chip, tipos, tema } = useTema();
   const data = parseIso(k);
   const raizRef = useRef<HTMLDivElement>(null);
@@ -44,59 +54,63 @@ export default function PainelDia({ k, dia, ags, salvos, exercicios, setDia, add
 
   const [aberto, setAberto] = useState<string | null>(null);
 
-  /* --- montar o treino do dia: um treino novo fica em rascunho, um já criado grava a cada toque --- */
-  const [montando, setMontando] = useState(false);
+  /* --- montar o treino do dia: um já criado grava a cada toque; um novo fica em
+         rascunho, guardado por dia, até ser salvo ou cancelado --- */
   const [alvo, setAlvo] = useState<string | null>(null); // id do agendamento em edição
-  const [textoNovo, setTextoNovo] = useState("");
-  const [repetNovo, setRepetNovo] = useState<Repet>("nunca");
-  const [diasSemNovo, setDiasSemNovo] = useState<number[]>([data.getDay()]);
+  const [rascunho, setRascunho] = useRascunho<Rascunho>(`dia:${k}`, (r) => !!r.texto.trim());
+  const [semDias, setSemDias] = useState(false); // desmarcou todos os dias da semana e ainda não escolheu outro
 
-  const emEdicao = alvo ? ags.find((a) => a.id === alvo) : undefined;
-  const texto = emEdicao ? emEdicao.texto : textoNovo;
-  const repet = emEdicao ? emEdicao.repet : repetNovo;
-  const diasSem = emEdicao ? emEdicao.diasSemana : diasSemNovo;
+  const emEdicao = alvo ? agendamentos.find((a) => a.id === alvo) : undefined;
+  const montado: Rascunho = emEdicao ?? rascunho ?? { texto: "", repet: "nunca", diasSemana: [data.getDay()] };
+  const { texto, repet } = montado;
+  const diasSem = semDias ? [] : montado.diasSemana;
+  const montando = !!emEdicao || !!rascunho;
+
+  // o treino em edição continua na tela mesmo que a repetição nova o tire deste dia
+  const doDia = agendadosNoDia(agendamentos, k);
+  const ags = agendamentos.filter((a) => a === emEdicao || doDia.includes(a));
+  const caiNesteDia = emEdicao
+    ? doDia.includes(emEdicao)
+    : agendadosNoDia([{ id: "", tipos: [], inicio: k, ...montado }], k).length > 0;
 
   // os tipos (força/core/aeróbico) saem do próprio conteúdo — nada para o usuário marcar
   const setTexto = (v: string) =>
-    emEdicao ? upAg(emEdicao.id, { texto: v, tipos: tiposDoTexto(v) }) : setTextoNovo(v);
-  const setRepet = (v: Repet) => (emEdicao ? upAg(emEdicao.id, { repet: v }) : setRepetNovo(v));
+    emEdicao ? upAg(emEdicao.id, { texto: v, tipos: tiposDoTexto(v) }) : setRascunho({ ...montado, texto: v });
+  const setRepet = (v: Repet) => {
+    setSemDias(false);
+    if (emEdicao) upAg(emEdicao.id, patchRepeticao(emEdicao, v, k));
+    else setRascunho({ ...montado, repet: v });
+  };
   const togDiaSem = (d: number) => {
     const novo = diasSem.includes(d) ? diasSem.filter((x) => x !== d) : [...diasSem, d].sort();
+    // sem dia nenhum o treino ficaria guardado sem aparecer em lugar algum: espera a escolha
+    setSemDias(novo.length === 0);
+    if (novo.length === 0) return;
     if (emEdicao) upAg(emEdicao.id, { diasSemana: novo });
-    else setDiasSemNovo(novo);
+    else setRascunho({ ...montado, diasSemana: novo });
   };
 
-  const fecharMontador = () => {
-    setMontando(false);
-    setAlvo(null);
-    setTextoNovo("");
-    setRepetNovo("nunca");
-    setDiasSemNovo([data.getDay()]);
-  };
-
-  const rascunhoCheio = montando && !alvo && !!textoNovo.trim();
-  const podeTrocar = () => !rascunhoCheio || confirm("Descartar o treino que você está montando?");
-
-  const abrirNovo = () => {
-    if (!podeTrocar()) return;
-    fecharMontador();
-    setMontando(true);
-  };
-
+  const abrirNovo = () => setRascunho(montado);
   const abrirEdicao = (a: Agendamento) => {
-    if (!podeTrocar()) return;
-    fecharMontador();
-    setMontando(true);
-    setAlvo(a.id);
+    setSemDias(false);
+    setAlvo(a.id); // um rascunho aberto espera guardado e volta depois do "pronto"
+  };
+  const concluirEdicao = () => {
+    if (emEdicao && arrumarTexto(texto) !== texto) setTexto(arrumarTexto(texto));
+    setSemDias(false);
+    setAlvo(null);
+  };
+  const cancelarNovo = () => {
+    if (texto.trim() && !confirm("Descartar o treino que você está montando?")) return;
+    setSemDias(false);
+    setRascunho(null);
   };
 
+  const podeSalvar = !!texto.trim() && !(repeteNaSemana(repet) && diasSem.length === 0);
   const salvarNovo = () => {
-    if (!textoNovo.trim()) return;
-    addAg({
-      id: uid(), texto: textoNovo.trim(), tipos: tiposDoTexto(textoNovo),
-      inicio: k, repet: repetNovo, diasSemana: diasSemNovo,
-    });
-    fecharMontador();
+    if (!podeSalvar) return;
+    addAg({ id: uid(), inicio: k, ...montado, texto: arrumarTexto(texto), tipos: tiposDoTexto(texto) });
+    setRascunho(null);
   };
 
   /* --- guardar na biblioteca um treino do dia --- */
@@ -120,14 +134,14 @@ export default function PainelDia({ k, dia, ags, salvos, exercicios, setDia, add
   const meta = (a: Agendamento) => {
     const partes = [ROT_REPET[a.repet], ...a.tipos.map((t) => tipos.find((x) => x.id === t)!.rot.toLowerCase())]
       .filter(Boolean);
-    if (a.repet === "semanal" || a.repet === "quinzenal") {
+    if (repeteNaSemana(a.repet)) {
       partes[0] = `${ROT_REPET[a.repet]} · ${a.diasSemana.map((d) => DIA_CURTO[d]).join(", ")}`;
     }
     if (partes.length === 0) return null;
     return <span style={{ ...est.eyebrow, color: C.agendaInk, fontSize: 10 }}>{partes.join(" · ")}</span>;
   };
 
-  const agAberto = aberto ? ags.find((a) => a.id === aberto) : undefined;
+  const agAberto = aberto ? doDia.find((a) => a.id === aberto) : undefined;
 
   // prévia compacta e formatada; a leitura completa acontece ao tocar nela
   const MAX_LINHAS_PREVIA = 6;
@@ -180,8 +194,14 @@ export default function PainelDia({ k, dia, ags, salvos, exercicios, setDia, add
   const montador = (
     <div style={{ marginTop: 14, borderTop: `1px solid ${C.line}`, paddingTop: 14 }}>
       <div style={{ ...est.eyebrow, marginBottom: 8 }}>
-        {alvo ? "Alterar treino do dia" : "Montar treino do dia"}
+        {emEdicao ? "Alterar treino do dia" : "Montar treino do dia"}
       </div>
+
+      {emEdicao && emEdicao.repet !== "nunca" && (
+        <p style={{ margin: "0 0 10px", fontSize: 13, lineHeight: 1.5, color: C.soft }}>
+          Este treino se repete: o que você mudar vale para todos os dias dele.
+        </p>
+      )}
 
       <MontarTreino
         texto={texto}
@@ -204,7 +224,7 @@ export default function PainelDia({ k, dia, ags, salvos, exercicios, setDia, add
         </select>
       </div>
 
-      {(repet === "semanal" || repet === "quinzenal") && (
+      {repeteNaSemana(repet) && (
         <div style={{ display: "flex", gap: 5, marginTop: 8 }}>
           {SEM.map((rot, d) => (
             <button key={d} aria-pressed={diasSem.includes(d)} aria-label={DIA_CURTO[d]}
@@ -221,12 +241,19 @@ export default function PainelDia({ k, dia, ags, salvos, exercicios, setDia, add
           ))}
         </div>
       )}
+      {(semDias || !caiNesteDia) && (
+        <p role="status" style={{ margin: "8px 0 0", fontSize: 13, lineHeight: 1.5, color: C.soft }}>
+          {semDias
+            ? "Escolha pelo menos um dia da semana."
+            : `Assim ele não aparece ${data.getDay() === 0 || data.getDay() === 6 ? "neste" : "nesta"} ${DIA_LONGO[data.getDay()]}, só nos dias marcados.`}
+        </p>
+      )}
 
       <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-        {alvo ? (
+        {emEdicao ? (
           // já gravado a cada toque: aqui só se fecha
           <button
-            onClick={fecharMontador}
+            onClick={concluirEdicao}
             style={{
               flex: 1, padding: "11px", borderRadius: tema.raioP, border: "none",
               background: C.ink, color: C.onDark, fontFamily: FONTE.mono, fontSize: 12,
@@ -239,17 +266,17 @@ export default function PainelDia({ k, dia, ags, salvos, exercicios, setDia, add
           <>
             <button
               onClick={salvarNovo}
-              disabled={!texto.trim() || ((repet === "semanal" || repet === "quinzenal") && diasSem.length === 0)}
+              disabled={!podeSalvar}
               style={{
                 flex: 1, padding: "11px", borderRadius: tema.raioP, border: "none",
-                background: texto.trim() ? C.ink : C.deep, color: texto.trim() ? C.onDark : C.soft,
+                background: podeSalvar ? C.ink : C.deep, color: podeSalvar ? C.onDark : C.soft,
                 fontFamily: FONTE.mono, fontSize: 12, letterSpacing: "0.08em",
-                textTransform: "uppercase", cursor: texto.trim() ? "pointer" : "default",
+                textTransform: "uppercase", cursor: podeSalvar ? "pointer" : "default",
               }}
             >
               Salvar treino do dia
             </button>
-            <button style={est.ghost} onClick={() => { if (podeTrocar()) fecharMontador(); }}>cancelar</button>
+            <button style={est.ghost} onClick={cancelarNovo}>cancelar</button>
           </>
         )}
       </div>
@@ -382,7 +409,7 @@ export default function PainelDia({ k, dia, ags, salvos, exercicios, setDia, add
         </button>
       )}
 
-      {montando && !alvo && montador}
+      {montando && !emEdicao && montador}
 
       {agAberto && (
         <ModalTreino

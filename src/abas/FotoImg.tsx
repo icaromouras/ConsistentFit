@@ -1,39 +1,72 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTema } from "../tema-ctx";
-import { fotoEmMemoria, lerFoto } from "../fotos-db";
+import { fotoEmMemoria, lerFoto, lerMini, miniEmMemoria } from "../fotos-db";
 
 interface Props {
   /** referência guardada em `Exercicio.fotos`: id do depósito, ou um data URI antigo */
   foto: string;
   alt?: string;
   style?: React.CSSProperties;
+  /** versão pequena, para listas e tiras de fotos */
+  mini?: boolean;
 }
 
 /**
  * A foto de uma referência. As fotos moram no IndexedDB, que só se lê de forma
- * assíncrona: até chegar, desenha uma caixa do mesmo tamanho (sem pulo de layout).
+ * assíncrona: até chegar, desenha uma caixa do mesmo tamanho (sem pulo de
+ * layout). Miniaturas esperam chegar perto da tela para serem feitas.
  */
-export default function FotoImg({ foto, alt = "", style }: Props) {
+export default function FotoImg({ foto, alt = "", style, mini }: Props) {
   const { C } = useTema();
-  const [src, setSrc] = useState<string | null>(() => fotoEmMemoria(foto));
+  const emMemoria = mini ? miniEmMemoria : fotoEmMemoria;
+  const [src, setSrc] = useState<string | null>(() => emMemoria(foto));
+  const [sumiu, setSumiu] = useState(false);
+  const caixaRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
+    const pronta = emMemoria(foto);
+    setSrc(pronta);
+    setSumiu(false);
+    if (pronta) return;
+
     let vivo = true;
-    const pronta = fotoEmMemoria(foto);
-    if (pronta) {
-      setSrc(pronta);
+    const buscar = () =>
+      (mini ? lerMini : lerFoto)(foto).then((d) => {
+        if (!vivo) return;
+        setSrc(d);
+        setSumiu(!d);
+      });
+
+    let olheiro: IntersectionObserver | undefined;
+    if (mini && caixaRef.current && "IntersectionObserver" in window) {
+      olheiro = new IntersectionObserver((vistas) => {
+        if (!vistas.some((v) => v.isIntersecting)) return;
+        olheiro?.disconnect();
+        buscar();
+      }, { rootMargin: "300px" });
+      olheiro.observe(caixaRef.current);
     } else {
-      setSrc(null);
-      lerFoto(foto).then((d) => vivo && setSrc(d));
+      buscar();
     }
     return () => {
       vivo = false;
+      olheiro?.disconnect();
     };
-  }, [foto]);
+  }, [foto, mini, emMemoria]);
 
-  return src ? (
-    <img src={src} alt={alt} style={style} />
-  ) : (
-    <span aria-hidden style={{ ...style, display: "block", background: C.deep }} />
+  if (src) return <img src={src} alt={alt} style={style} />;
+  return (
+    <span
+      ref={caixaRef}
+      role={sumiu ? "img" : undefined}
+      aria-label={sumiu ? "Foto não encontrada neste aparelho" : undefined}
+      aria-hidden={!sumiu}
+      style={{
+        ...style, display: "flex", alignItems: "center", justifyContent: "center",
+        background: C.deep, color: C.soft, fontSize: 18,
+      }}
+    >
+      {sumiu ? "?" : null}
+    </span>
   );
 }

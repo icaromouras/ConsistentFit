@@ -2,16 +2,17 @@ import { useState } from "react";
 import type { AreaEx, Exercicio } from "../types";
 import { FONTE } from "../temas";
 import { useTema } from "../tema-ctx";
-import { AREAS, repartirPorSubgrupo, tipoDaArea } from "./Exercicios";
+import { AREAS, repartirPorSubgrupo, tipoDaArea } from "../areas";
 import { partirSubgrupo } from "../treino-texto";
 
 interface Props {
   exercicios: Exercicio[];
-  onEscolher: (e: Exercicio) => void;
+  /** recebe também o botão tocado, para quem precisa mantê-lo no lugar enquanto a tela cresce */
+  onEscolher: (e: Exercicio, botao: Element) => void;
   /** ids dos exercícios que já estão no treino sendo montado */
-  noTreino?: Set<string>;
-  /** tira do treino o exercício já adicionado; sem isso, o chip só adiciona */
-  onRemover?: (e: Exercicio) => void;
+  noTreino: Set<string>;
+  /** tira do treino o exercício já adicionado */
+  onRemover: (e: Exercicio, botao: Element) => void;
 }
 
 /** Sanfona de áreas com os exercícios do catálogo; usada ao agendar e ao montar um treino. */
@@ -19,7 +20,7 @@ export default function SeletorExercicios({ exercicios, onEscolher, noTreino, on
   const { C, est, cor, tema } = useTema();
   const [areaAberta, setAreaAberta] = useState<AreaEx | null>(null);
 
-  const dentro = (e: Exercicio) => !!noTreino?.has(e.id);
+  const dentro = (e: Exercicio) => noTreino.has(e.id);
 
   const chip = (e: Exercicio, corArea: string) => {
     const posto = dentro(e);
@@ -31,7 +32,7 @@ export default function SeletorExercicios({ exercicios, onEscolher, noTreino, on
         title={e.obs || undefined}
         aria-pressed={posto}
         aria-label={`${posto ? "Tirar do treino" : "Adicionar ao treino"}: ${nome}`}
-        onClick={() => (posto && onRemover ? onRemover(e) : onEscolher(e))}
+        onClick={(ev) => (posto ? onRemover : onEscolher)(e, ev.currentTarget)}
         style={{
           display: "inline-flex", alignItems: "center", gap: 6,
           padding: "7px 11px", borderRadius: Math.max(3, tema.raioP - 2),
@@ -43,7 +44,7 @@ export default function SeletorExercicios({ exercicios, onEscolher, noTreino, on
       >
         <span aria-hidden style={{ color: posto ? corArea : C.soft, fontWeight: 700 }}>{posto ? "✓" : "+"}</span>
         {nome}
-        {posto && onRemover && (
+        {posto && (
           <span aria-hidden style={{ color: corArea, fontSize: 15, lineHeight: 1, marginLeft: 1 }}>×</span>
         )}
       </button>
@@ -107,9 +108,7 @@ export default function SeletorExercicios({ exercicios, onEscolher, noTreino, on
 
       {exercicios.length > 0 && (
         <p style={{ ...est.eyebrow, fontSize: 9, margin: 0, padding: "7px 12px", lineHeight: 1.5 }}>
-          {onRemover
-            ? "toque para adicionar — o que já está no treino fica marcado ✓; toque de novo para tirar"
-            : "toque para adicionar — o treino é agrupado por área; complete com séries e repetições no texto"}
+          toque para adicionar — o que já está no treino fica marcado ✓; toque de novo para tirar
         </p>
       )}
     </div>

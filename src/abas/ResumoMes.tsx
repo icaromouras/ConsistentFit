@@ -2,12 +2,13 @@ import { useMemo } from "react";
 import type { Dados, Tipo } from "../types";
 import { useTema } from "../tema-ctx";
 import { MESES } from "../temas";
-import { iso } from "../dados";
+import { iso, parseIso, treinou } from "../dados";
 
 interface Props {
   dados: Dados;
   y: number;
   m: number;
+  hojeIso: string;
 }
 
 interface Contagem {
@@ -19,28 +20,40 @@ interface Contagem {
 
 const vazia = (): Contagem => ({ f: 0, c: 0, a: 0, dias: 0 });
 
-function contar(dados: Dados, y: number, m: number): Contagem {
+/** Soma os dias 1 a `ate` do mês. */
+function contar(dados: Dados, y: number, m: number, ate: number): Contagem {
   const t = vazia();
-  const qtd = new Date(y, m + 1, 0).getDate();
-  for (let d = 1; d <= qtd; d++) {
+  for (let d = 1; d <= ate; d++) {
     const v = dados.dias[iso(y, m, d)];
     if (!v) continue;
     if (v.f) t.f++;
     if (v.c) t.c++;
     if (v.a) t.a++;
-    if (v.f || v.c || v.a) t.dias++;
+    if (treinou(v)) t.dias++;
   }
   return t;
 }
 
-export default function ResumoMes({ dados, y, m }: Props) {
+export default function ResumoMes({ dados, y, m, hojeIso }: Props) {
   const { C, est, tipos } = useTema();
 
-  const { atual, anterior, semanas, sequencia, diasNoMes } = useMemo(() => {
-    const atual = contar(dados, y, m);
-    const antDate = new Date(y, m - 1, 1);
-    const anterior = contar(dados, antDate.getFullYear(), antDate.getMonth());
+  const { atual, comparacao, semanas, sequencia, diasNoMes } = useMemo(() => {
     const diasNoMes = new Date(y, m + 1, 0).getDate();
+    const atual = contar(dados, y, m, diasNoMes);
+
+    // o mês corrente ainda não acabou: compara com o mesmo trecho do anterior. Antes
+    // disso, treinar todo santo dia aparecia "devendo" até o fim do mês.
+    const hoje = parseIso(hojeIso);
+    const mesesAteHoje = (y - hoje.getFullYear()) * 12 + m - hoje.getMonth();
+    const ant = new Date(y, m - 1, 1);
+    const diasNoAnterior = new Date(y, m, 0).getDate();
+    const corrente = mesesAteHoje === 0 && hoje.getDate() < diasNoMes;
+    const ate = corrente ? Math.min(hoje.getDate(), diasNoAnterior) : diasNoAnterior;
+    const comparacao = mesesAteHoje > 0 ? null : {
+      delta: (corrente ? contar(dados, y, m, hoje.getDate()) : atual).dias
+        - contar(dados, ant.getFullYear(), ant.getMonth(), ate).dias,
+      com: MESES[ant.getMonth()].toLowerCase() + (corrente ? ` até o dia ${ate}` : ""),
+    };
 
     // agrupa por semana do mês (linhas do calendário)
     const primeiroDiaSem = new Date(y, m, 1).getDay();
@@ -50,10 +63,8 @@ export default function ResumoMes({ dados, y, m }: Props) {
     let atualSeq = 0;
     for (let d = 1; d <= diasNoMes; d++) {
       const i = Math.floor((primeiroDiaSem + d - 1) / 7);
-      const v = dados.dias[iso(y, m, d)];
-      const treinou = !!(v && (v.f || v.c || v.a));
       semanas[i].total++;
-      if (treinou) {
+      if (treinou(dados.dias[iso(y, m, d)])) {
         semanas[i].treinados++;
         atualSeq++;
         maior = Math.max(maior, atualSeq);
@@ -61,10 +72,9 @@ export default function ResumoMes({ dados, y, m }: Props) {
         atualSeq = 0;
       }
     }
-    return { atual, anterior, semanas, sequencia: maior, diasNoMes };
-  }, [dados, y, m]);
+    return { atual, comparacao, semanas, sequencia: maior, diasNoMes };
+  }, [dados, y, m, hojeIso]);
 
-  const delta = atual.dias - anterior.dias;
   const pct = Math.round((atual.dias / diasNoMes) * 100);
   const escalaSem = Math.max(1, ...semanas.map((s) => s.total));
 
@@ -80,9 +90,13 @@ export default function ResumoMes({ dados, y, m }: Props) {
           <div style={{ ...est.eyebrow, fontSize: 10, marginTop: 4 }}>{pct}% do mês</div>
         </div>
         <div style={{ textAlign: "right", flexGrow: 1 }}>
-          <div style={{ ...est.num, fontSize: 13, color: delta === 0 ? C.soft : delta > 0 ? C.forca : C.aero }}>
-            {delta === 0 ? "igual ao mês anterior" : `${delta > 0 ? "+" : ""}${delta} vs mês anterior`}
-          </div>
+          {comparacao && (
+            <div style={{ fontSize: 13, lineHeight: 1.4, color: comparacao.delta === 0 ? C.soft : comparacao.delta > 0 ? C.forca : C.aero }}>
+              {comparacao.delta === 0
+                ? `igual a ${comparacao.com}`
+                : `${Math.abs(comparacao.delta)} ${comparacao.delta > 0 ? "a mais" : "a menos"} que em ${comparacao.com}`}
+            </div>
+          )}
           {sequencia > 1 && (
             <div style={{ ...est.eyebrow, fontSize: 10, marginTop: 4 }}>
               melhor sequência: {sequencia} dias

@@ -2,12 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Agendamento, Cores, Dados, DiaInfo, Exercicio, TemaId, Tipo, TreinoSalvo } from "./types";
 import { FONTE } from "./temas";
 import { TemaCtx, montarCtx } from "./tema-ctx";
-import { VAZIO, carregar, iso, salvar } from "./dados";
+import {
+  KEY, VAZIO, baixarArquivo, carregar, dadosIlegiveis, esquecerIlegiveis,
+  parseIso, renomearExercicio, salvar, treinou,
+} from "./dados";
 import { MAX_FOTOS } from "./fotos";
 import {
-  apagarFotos, coletarLixo, ehDataUri, guardarFoto, internalizarFotos,
+  apagarFotos, coletarLixo, ehDataUri, fotosDe, guardarFoto, internalizarFotos,
   limparFotos, mensagemDeFalha, novoIdFoto,
 } from "./fotos-db";
+import { esquecerRascunhos, useHoje } from "./ganchos";
 import Mes from "./abas/Mes";
 import Ano from "./abas/Ano";
 import Biblioteca from "./abas/Biblioteca";
@@ -15,49 +19,84 @@ import Ajustes from "./abas/Ajustes";
 import Aparencia from "./abas/Aparencia";
 import Exercicios from "./abas/Exercicios";
 
+const mesDe = (k: string) => {
+  const d = parseIso(k);
+  return { y: d.getFullYear(), m: d.getMonth() };
+};
+
 export default function App() {
-  const hoje = new Date();
+  const hoje = useHoje();
   const [dados, setDados] = useState<Dados>(carregar);
+  const [ilegivel, setIlegivel] = useState(() => dadosIlegiveis() !== null); // depois de carregar()
   const [erro, setErro] = useState(false);
   const [aba, setAba] = useState<"mes" | "ano" | "treinos" | "tema" | "dados">("mes");
-  const [cursor, setCursor] = useState({ y: hoje.getFullYear(), m: hoje.getMonth() });
+  const [cursor, setCursor] = useState(() => mesDe(hoje));
   const [sel, setSel] = useState<string | null>(null);
   const [subTreinos, setSubTreinos] = useState<"salvos" | "exercicios">("salvos");
 
+  /* --- os dados e a gravação ---
+     dadosRef é sempre o estado mais novo, mesmo antes de a tela redesenhar: é o
+     que permite gravar na hora em que o app some da tela. */
   const dadosRef = useRef(dados);
+  const pendente = useRef(false); // há mudança ainda não gravada
 
-  useEffect(() => {
-    dadosRef.current = dados;
-    const t = setTimeout(() => {
-      try {
-        salvar(dados);
-        setErro(false);
-      } catch {
-        setErro(true);
-      }
-    }, 350);
-    return () => clearTimeout(t);
-  }, [dados]);
-
-  // garante que uma escrita pendente do debounce não se perca ao fechar/ocultar a aba
-  useEffect(() => {
-    const flush = () => {
-      try {
-        salvar(dadosRef.current);
-      } catch {
-        // sem storage disponível; o estado em memória segue válido
-      }
-    };
-    const aoOcultar = () => {
-      if (document.visibilityState === "hidden") flush();
-    };
-    window.addEventListener("pagehide", flush);
-    document.addEventListener("visibilitychange", aoOcultar);
-    return () => {
-      window.removeEventListener("pagehide", flush);
-      document.removeEventListener("visibilitychange", aoOcultar);
-    };
+  const gravar = useCallback(() => {
+    if (!pendente.current) return;
+    try {
+      salvar(dadosRef.current);
+      pendente.current = false;
+      setErro(false);
+    } catch {
+      setErro(true); // segue pendente: a próxima mudança tenta de novo
+    }
   }, []);
+
+  const mudar = useCallback((fn: (d: Dados) => Dados) => {
+    const novo = fn(dadosRef.current);
+    if (novo === dadosRef.current) return;
+    dadosRef.current = novo;
+    pendente.current = true;
+    setDados(novo);
+    // com o app escondido não dá para contar com o atraso de baixo
+    if (document.visibilityState === "hidden") gravar();
+  }, [gravar]);
+
+  useEffect(() => {
+    if (!pendente.current) return;
+    const t = setTimeout(gravar, 350);
+    return () => clearTimeout(t);
+  }, [dados, gravar]);
+
+  useEffect(() => {
+    // uma gravação pendente não pode se perder ao fechar ou esconder o app
+    const aoOcultar = () => {
+      if (document.visibilityState === "hidden") gravar();
+    };
+    // o app aberto em outra aba gravou: acompanha, senão esta gravaria por cima depois
+    const aoMudarFora = (e: StorageEvent) => {
+      if (e.key !== KEY || pendente.current) return;
+      dadosRef.current = carregar();
+      setDados(dadosRef.current);
+    };
+    window.addEventListener("pagehide", gravar);
+    document.addEventListener("visibilitychange", aoOcultar);
+    window.addEventListener("storage", aoMudarFora);
+    return () => {
+      window.removeEventListener("pagehide", gravar);
+      document.removeEventListener("visibilitychange", aoOcultar);
+      window.removeEventListener("storage", aoMudarFora);
+    };
+  }, [gravar]);
+
+  // virou o mês com o app aberto: quem estava no mês corrente continua nele
+  const hojeAntes = useRef(hoje);
+  useEffect(() => {
+    const antes = mesDe(hojeAntes.current);
+    const agora = mesDe(hoje);
+    hojeAntes.current = hoje;
+    if (antes.y === agora.y && antes.m === agora.m) return;
+    if (!sel) setCursor((c) => (c.y === antes.y && c.m === antes.m ? agora : c));
+  }, [hoje, sel]);
 
   const ctx = useMemo(() => montarCtx(dados.tema, dados.cores), [dados.tema, dados.cores]);
   const { C, est, tab, tipos } = ctx;
@@ -69,40 +108,41 @@ export default function App() {
   }, [C.paper]);
 
   const setDia = useCallback((chave: string, patch: Partial<DiaInfo>) => {
-    setDados((prev) => {
-      const atual = prev.dias[chave] || {};
-      const novo = { ...atual, ...patch };
-      const dias = { ...prev.dias };
-      if (!novo.f && !novo.c && !novo.a && !(novo.nota || "").trim() && !novo.feitos?.length) delete dias[chave];
-      else dias[chave] = novo;
-      return { ...prev, dias };
+    mudar((d) => {
+      const novo = { ...d.dias[chave], ...patch };
+      const dias = { ...d.dias };
+      if (treinou(novo) || (novo.nota || "").trim() || novo.feitos?.length) dias[chave] = novo;
+      else delete dias[chave];
+      return { ...d, dias };
     });
-  }, []);
+  }, [mudar]);
 
   const addAg = useCallback((a: Agendamento) =>
-    setDados((p) => ({ ...p, agendamentos: [...p.agendamentos, a] })), []);
+    mudar((d) => ({ ...d, agendamentos: [...d.agendamentos, a] })), [mudar]);
   const upAg = useCallback((id: string, patch: Partial<Agendamento>) =>
-    setDados((p) => ({ ...p, agendamentos: p.agendamentos.map((a) => (a.id === id ? { ...a, ...patch } : a)) })), []);
+    mudar((d) => ({ ...d, agendamentos: d.agendamentos.map((a) => (a.id === id ? { ...a, ...patch } : a)) })), [mudar]);
   const delAg = useCallback((id: string) =>
-    setDados((p) => ({ ...p, agendamentos: p.agendamentos.filter((a) => a.id !== id) })), []);
+    mudar((d) => ({ ...d, agendamentos: d.agendamentos.filter((a) => a.id !== id) })), [mudar]);
 
   const addSalvo = useCallback((t: TreinoSalvo) =>
-    setDados((p) => ({ ...p, salvos: [...p.salvos, t] })), []);
+    mudar((d) => ({ ...d, salvos: [...d.salvos, t] })), [mudar]);
   const upSalvo = useCallback((id: string, patch: Partial<TreinoSalvo>) =>
-    setDados((p) => ({ ...p, salvos: p.salvos.map((s) => (s.id === id ? { ...s, ...patch } : s)) })), []);
+    mudar((d) => ({ ...d, salvos: d.salvos.map((s) => (s.id === id ? { ...s, ...patch } : s)) })), [mudar]);
   const delSalvo = useCallback((id: string) =>
-    setDados((p) => ({ ...p, salvos: p.salvos.filter((s) => s.id !== id) })), []);
+    mudar((d) => ({ ...d, salvos: d.salvos.filter((s) => s.id !== id) })), [mudar]);
 
   const addEx = useCallback((e: Exercicio) =>
-    setDados((p) => ({ ...p, exercicios: [...p.exercicios, e] })), []);
+    mudar((d) => ({ ...d, exercicios: [...d.exercicios, e] })), [mudar]);
   const upEx = useCallback((id: string, patch: Partial<Exercicio>) =>
-    setDados((p) => ({ ...p, exercicios: p.exercicios.map((e) => (e.id === id ? { ...e, ...patch } : e)) })), []);
+    mudar((d) => ({ ...d, exercicios: d.exercicios.map((e) => (e.id === id ? { ...e, ...patch } : e)) })), [mudar]);
+  const renomearEx = useCallback((id: string, nome: string) =>
+    mudar((d) => renomearExercicio(d, id, nome)), [mudar]);
   const delEx = useCallback((id: string) => {
     // as fotos do exercício vão junto, senão sobrariam ocupando espaço sem dono
     const fotos = dadosRef.current.exercicios.find((e) => e.id === id)?.fotos;
     if (fotos?.length) apagarFotos(fotos).catch(() => {});
-    setDados((p) => ({ ...p, exercicios: p.exercicios.filter((e) => e.id !== id) }));
-  }, []);
+    mudar((d) => ({ ...d, exercicios: d.exercicios.filter((e) => e.id !== id) }));
+  }, [mudar]);
 
   /**
    * Guarda uma foto de execução no depósito de fotos (IndexedDB) e põe a
@@ -121,12 +161,12 @@ export default function App() {
     } catch (err) {
       return mensagemDeFalha(err);
     }
-    setDados((p) => ({
-      ...p,
-      exercicios: p.exercicios.map((e) => (e.id === id ? { ...e, fotos: [...(e.fotos ?? []), ref] } : e)),
+    mudar((d) => ({
+      ...d,
+      exercicios: d.exercicios.map((e) => (e.id === id ? { ...e, fotos: [...(e.fotos ?? []), ref] } : e)),
     }));
     return null;
-  }, []);
+  }, [mudar]);
 
   /**
    * Na abertura: pede ao navegador que não apague os dados do app quando faltar
@@ -138,40 +178,37 @@ export default function App() {
     (async () => {
       try {
         const novas = new Map<string, string>(); // data URI antigo -> id no depósito
-        const antigas = [...new Set(dadosRef.current.exercicios.flatMap((e) => e.fotos ?? []).filter(ehDataUri))];
+        const antigas = [...new Set(fotosDe(dadosRef.current).filter(ehDataUri))];
         for (const d of antigas) {
           const ref = novoIdFoto();
           await guardarFoto(ref, d); // só troca no estado depois de gravada
           novas.set(d, ref);
         }
         if (novas.size) {
-          setDados((p) => ({
-            ...p,
-            exercicios: p.exercicios.map((e) =>
+          mudar((d) => ({
+            ...d,
+            exercicios: d.exercicios.map((e) =>
               e.fotos?.some((f) => novas.has(f)) ? { ...e, fotos: e.fotos.map((f) => novas.get(f) ?? f) } : e
             ),
           }));
         }
-        const referenciadas = new Set([
-          ...dadosRef.current.exercicios.flatMap((e) => e.fotos ?? []).filter((f) => !ehDataUri(f)),
-          ...novas.values(),
-        ]);
-        await coletarLixo(referenciadas);
+        // com dados que não se conseguiu ler, as fotos parecem sem dono mas não são: não varre
+        if (dadosIlegiveis() === null) await coletarLixo(new Set(fotosDe(dadosRef.current)));
       } catch {
         // sem IndexedDB: as fotos antigas seguem aparecendo pelo próprio data URI
       }
     })();
-  }, []);
+  }, [mudar]);
 
-  const setTema = useCallback((t: TemaId) => setDados((p) => ({ ...p, tema: t })), []);
+  const setTema = useCallback((t: TemaId) => mudar((d) => ({ ...d, tema: t })), [mudar]);
   const setCor = useCallback((t: Tipo, cor: string | null) => {
-    setDados((p) => {
-      const cores: Cores = { ...p.cores };
+    mudar((d) => {
+      const cores: Cores = { ...d.cores };
       if (cor) cores[t] = cor;
       else delete cores[t];
-      return { ...p, cores };
+      return { ...d, cores };
     });
-  }, []);
+  }, [mudar]);
 
   const ano = cursor.y;
 
@@ -184,20 +221,19 @@ export default function App() {
       if (v.f) { f++; porMes[mi].f++; }
       if (v.c) { c++; porMes[mi].c++; }
       if (v.a) { a++; porMes[mi].a++; }
-      if (v.f || v.c || v.a) { dias++; porMes[mi].dias++; }
+      if (treinou(v)) { dias++; porMes[mi].dias++; }
     });
     return { f, c, a, dias, porMes };
   }, [dados.dias, ano]);
 
-  const navegar = (delta: number) => {
+  // o dia aberto pertence ao mês que estava na tela: ao sair dele, fecha
+  const navegar = (meses: number) => {
     setSel(null);
     setCursor((p) => {
-      const d = new Date(p.y, p.m + delta, 1);
+      const d = new Date(p.y, p.m + meses, 1);
       return { y: d.getFullYear(), m: d.getMonth() };
     });
   };
-
-  const hojeIso = iso(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
 
   return (
     <TemaCtx.Provider value={ctx}>
@@ -226,6 +262,37 @@ export default function App() {
           <span style={est.eyebrow}>{erro ? "não salvou" : `${ano}`}</span>
         </div>
         <p style={{ ...est.eyebrow, margin: "0 0 16px", fontSize: 10 }}>constância antes de intensidade</p>
+
+        {ilegivel && (
+          <div
+            role="alert"
+            style={{ ...est.card, padding: 14, marginBottom: 16, borderLeft: `3px solid ${C.aero}`, fontSize: 14, lineHeight: 1.5 }}
+          >
+            Os dados guardados neste aparelho não puderam ser lidos, por isso o app abriu vazio. Nada foi jogado fora:
+            o original está guardado à parte. Se você tem um backup, importe em <strong>Dados</strong>.
+            <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+              <button
+                style={{ ...est.ghost, flex: 1, color: C.ink, borderColor: C.ink }}
+                onClick={() => baixarArquivo("consistentfit-original.json", dadosIlegiveis() ?? "")}
+              >
+                baixar original
+              </button>
+              <button
+                style={{ ...est.ghost, flex: 1 }}
+                onClick={() => {
+                  if (!confirm("Descartar o original dos dados que não puderam ser lidos? Não dá para desfazer.")) return;
+                  esquecerIlegiveis();
+                  setIlegivel(false);
+                  // tira de vez o registro estragado do lugar, senão o aviso voltaria na próxima abertura
+                  pendente.current = true;
+                  gravar();
+                }}
+              >
+                descartar
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* "não salvou" no canto é discreto demais para o caso em que o armazenamento
             encheu: aí tudo o que for marcado a partir de agora se perde ao fechar */}
@@ -263,7 +330,7 @@ export default function App() {
             upEx={upEx}
             addFoto={addFoto}
             totais={totais}
-            hojeIso={hojeIso}
+            hojeIso={hoje}
           />
         )}
 
@@ -271,11 +338,12 @@ export default function App() {
           <Ano
             totais={totais}
             ano={ano}
-            mudarAno={(d) => setCursor((p) => ({ ...p, y: p.y + d }))}
+            hojeIso={hoje}
+            mudarAno={(anos) => navegar(anos * 12)}
             metaAno={dados.metaAno}
-            setMeta={(n) => setDados((p) => ({ ...p, metaAno: n }))}
+            setMeta={(n) => mudar((d) => ({ ...d, metaAno: n }))}
             anotacoes={dados.anotacoes}
-            setAnotacoes={(t) => setDados((p) => ({ ...p, anotacoes: t }))}
+            setAnotacoes={(t) => mudar((d) => ({ ...d, anotacoes: t }))}
           />
         )}
 
@@ -297,11 +365,20 @@ export default function App() {
                 delSalvo={delSalvo}
                 upEx={upEx}
                 addFoto={addFoto}
-                hoje={dados.dias[hojeIso] || {}}
-                setDia={(patch) => setDia(hojeIso, patch)}
+                hojeIso={hoje}
+                hoje={dados.dias[hoje] || {}}
+                setDia={(patch) => setDia(hoje, patch)}
               />
             ) : (
-              <Exercicios exercicios={dados.exercicios} addEx={addEx} upEx={upEx} delEx={delEx} addFoto={addFoto} />
+              <Exercicios
+                exercicios={dados.exercicios}
+                hojeIso={hoje}
+                addEx={addEx}
+                upEx={upEx}
+                renomearEx={renomearEx}
+                delEx={delEx}
+                addFoto={addFoto}
+              />
             )}
           </>
         )}
@@ -316,18 +393,23 @@ export default function App() {
             importar={async (d) => {
               // as fotos do arquivo vão para o depósito antes de os dados trocarem
               const { dados: novo, perdidas } = await internalizarFotos(d);
-              const antigas = dadosRef.current.exercicios.flatMap((e) => e.fotos ?? []);
+              const antigas = fotosDe(dadosRef.current);
+              salvar(novo); // se não couber, falha aqui, com os dados de antes ainda no lugar
               setSel(null);
-              setDados(novo);
-              // as fotos de antes ficaram sem dono: libera o espaço delas
+              mudar(() => novo);
+              esquecerRascunhos();
+              // só agora, com o novo já gravado, as fotos de antes ficaram sem dono
               apagarFotos(antigas).catch(() => {});
               return perdidas;
             }}
             apagarTudo={() => {
               setSel(null);
               limparFotos().catch(() => {});
+              esquecerRascunhos();
+              esquecerIlegiveis();
+              setIlegivel(false);
               // preferências de aparência não são dados de treino: sobrevivem ao "apagar tudo"
-              setDados((p) => ({ ...VAZIO, tema: p.tema, cores: p.cores }));
+              mudar((d) => ({ ...VAZIO, tema: d.tema, cores: d.cores }));
             }}
           />
         )}
