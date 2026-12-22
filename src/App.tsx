@@ -3,7 +3,7 @@ import type { Agendamento, AreaEx, Cores, Dados, DiaInfo, Exercicio, TemaId, Tip
 import { FONTE } from "./temas";
 import { TemaCtx, montarCtx } from "./tema-ctx";
 import {
-  KEY, VAZIO, baixarArquivo, carregar, dadosIlegiveis, esquecerIlegiveis,
+  KEY, VAZIO, baixarArquivo, carregar, dadosIlegiveis, esquecerCopiaDeAntes, esquecerIlegiveis,
   parseIso, renomearExercicio, salvar, treinou,
 } from "./dados";
 import { comBiblioteca } from "./biblioteca";
@@ -406,6 +406,7 @@ export default function App() {
               limparFotos().catch(() => {});
               esquecerRascunhos();
               esquecerIlegiveis();
+              esquecerCopiaDeAntes();
               setIlegivel(false);
               // preferências de aparência não são dados de treino: sobrevivem ao "apagar tudo"
               mudar((d) => comBiblioteca({ ...VAZIO, tema: d.tema, cores: d.cores }));

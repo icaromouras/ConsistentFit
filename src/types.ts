@@ -82,4 +82,6 @@ export interface Dados {
   cores: Cores;
   /** ids dos exercícios do app já entregues ao catálogo; os que a pessoa excluir não voltam */
   biblioteca?: string[];
+  /** os exercícios da pessoa e os do app já viraram uma lista só (acontece uma vez, ver src/biblioteca.ts) */
+  unificado?: boolean;
 }

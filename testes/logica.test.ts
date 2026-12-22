@@ -267,18 +267,22 @@ const catalogo = (exercicios: Exercicio[] = [], extra: Partial<Dados> = {}) => c
 const doApp = (id: string, d: Dados) => d.exercicios.filter((e) => e.modelo === id || itemEquivalente(e)?.id === id);
 
 test("a biblioteca não tem dois nomes para o mesmo exercício, e toda ela tem imagem e texto", () => {
-  const donos = new Map<string, string>();
+  const donos = new Map<string, Set<string>>();
   for (const i of ITENS) {
     for (const n of [i.nome, ...i.outros]) {
       const k = chaveDoExercicio(n);
-      assert.ok(!donos.has(k) || donos.get(k) === i.id, `"${n}" (${i.id}) é igual a um nome de ${donos.get(k)}`);
-      donos.set(k, i.id);
+      donos.set(k, (donos.get(k) ?? new Set()).add(i.id));
+      assert.equal(itemEquivalente({ area: i.area, nome: n })?.id, i.id, `"${n}" (${i.id})`);
     }
     for (const q of ["1", "2", "m"]) assert.ok(existsSync(`public/exercicios/${i.id}-${q}.webp`), `${i.id}-${q}`);
     assert.ok(i.obs.length > 60 && i.obs.length < 330, `${i.id}: ${i.obs.length} letras`);
     assert.ok(!i.nome.includes("—") && partesDaLinha(`- ${i.nome} — 3x10`).nome === i.nome);
   }
   assert.equal(readdirSync("public/exercicios").length, ITENS.length * 3);
+  // o mesmo nome em duas áreas só vale quando são mesmo dois exercícios
+  assert.deepEqual([...donos.values()].filter((ids) => ids.size > 1).map((ids) => [...ids].sort().join(" ")).sort(), [
+    "coice-polia kickback-polia", "remada-alta remada-alta-deltoide-posterior",
+  ]);
 });
 
 test("a biblioteca entra uma vez só, e o que foi excluído não volta", () => {
@@ -319,12 +323,22 @@ test("reconhece o que a pessoa já cadastrou, escrito do jeito dela", () => {
     ["biceps", "Bíceps corda", "rosca-martelo-corda"],
     ["triceps", "Tríceps corda na polia alta", "triceps-corda"],
     ["inferiores", "Glúteo coice no cabo", "coice-polia"],
+    ["inferiores", "Kickback no cabo", "coice-polia"],
+    ["triceps", "Kickback no cabo", "kickback-polia"],
+    ["biceps", "Rosca concentrada com alteres", "rosca-concentrada"],
+    ["costas", "Remada alta na polia", "remada-alta-deltoide-posterior"],
+    ["ombro", "Remada alta na polia", "remada-alta"],
+    ["core", "Prancha", "prancha-frontal"],
+    ["mobilidade", "Gato e vaca", "cat-cow"],
   ];
   for (const [area, nome, id] of casos) {
     const d = catalogo([{ id: "meu", area, nome, carga: "20 kg" }]);
     assert.equal(d.exercicios.length, ITENS.length, `${nome} foi repetido`);
     assert.deepEqual(doApp(id, d).map((e) => e.id), ["meu"], nome);
-    assert.equal(d.exercicios[0].nome, nome);
+    // o nome fica como ela escreveu; só ganha subgrupo se estava solto
+    const [antes, depois] = [nome, d.exercicios[0].nome].map(partirSubgrupo);
+    assert.equal(depois.nome.replace("halteres", "alteres"), antes.nome.replace("halteres", "alteres"));
+    if (antes.grupo) assert.equal(depois.grupo, antes.grupo);
     assert.equal(d.exercicios[0].carga, "20 kg");
     assert.equal(d.exercicios[0].modelo, id);
   }
@@ -332,9 +346,10 @@ test("reconhece o que a pessoa já cadastrou, escrito do jeito dela", () => {
 
 test("não confunde variações feitas em outro aparelho ou ângulo", () => {
   const outros: [Exercicio["area"], string][] = [
-    ["peito", "[Superior] Supino inclinado"], ["peito", "[Medio] Supino reto"], ["peito", "[Medio] Flexão de braços"],
+    ["peito", "[Superior] Supino inclinado"], ["peito", "[Medio] Supino reto"], ["peito", "[Superior] Flexão"],
     ["peito", "[Superior] Crossover"], ["inferiores", "Agachamento livre"], ["inferiores", "Stiff"], ["triceps", "Tríceps testa"],
-    ["inferiores", "Cadeira abdutora"], ["peito", "[Inferior] Supino declinado com halteres"], ["costas", "Remada curvada"],
+    ["inferiores", "Cadeira abdutora"], ["peito", "[Inferior] Supino declinado com barra"], ["costas", "Remada curvada"],
+    ["ombro", "Remada alta com barra"], ["core", "Extensão lombar na bola"], ["inferiores", "Leg press"],
   ];
   for (const [area, nome] of outros) assert.equal(itemEquivalente({ area, nome }), undefined, nome);
 });
@@ -352,9 +367,9 @@ test("não mexe no que a pessoa escreveu nem troca as fotos dela", () => {
 test("os novos entram nos subgrupos que a pessoa já usa, com a grafia dela", () => {
   const d = catalogo([ex("[medio] Flexão"), ex("[Posteriores] Mesa flexora", { area: "inferiores" }), ex("[Frontal] Meu", { area: "ombro" })]);
   const nome = (id: string) => d.exercicios.find((e) => e.modelo === id)!.nome;
-  assert.equal(nome("supino-reto-smith"), "[medio] Supino reto no smith");
+  assert.equal(nome("supino-reto-smith"), "[medio] Supino reto no Smith");
   assert.equal(nome("stiff-halteres"), "[Posteriores] Stiff com halteres");
-  assert.equal(nome("desenvolvimento-smith"), "[Frontal] Desenvolvimento no smith");
+  assert.equal(nome("desenvolvimento-smith"), "[Frontal] Desenvolvimento no Smith");
   assert.equal(nome("rosca-spider"), "Rosca spider no banco inclinado");
 });
 
@@ -392,8 +407,80 @@ test("junta a cópia do app com o exercício da pessoa que só agora é reconhec
   const comFoto = comBiblioteca(com({}, { ...meu, fotos: ["f1"] })).exercicios[0];
   assert.deepEqual([comFoto.fotos, comFoto.modelo], [["f1"], undefined]);
   // a cópia que já está num treino, ou que ela mudou, não sai
-  const emUso = com({ salvos: [{ id: "s", cat: "peito" as const, nome: "A", texto: "PEITO\n- [Médio] Crossover na altura do peito — 3x12" }] });
+  const emUso = com({ salvos: [{ id: "s", cat: "peito" as const, nome: "A", texto: "PEITO\n- [Médio] Crucifixo na polia na altura do peito — 3x12" }] });
   assert.equal(comBiblioteca(emUso), emUso);
   const mudada = { ...cheio, exercicios: [meu, ...cheio.exercicios.map((e) => e.id === "app-crossover-media" ? { ...e, carga: "10 kg" } : e)] };
   assert.equal(comBiblioteca(mudada), mudada);
+});
+
+/** Um catálogo de antes da lista única: exercícios da pessoa, cópias do app e treinos que citam os dois. */
+const antesDaListaUnica = (): Dados => ({
+  ...VAZIO,
+  biblioteca: ["puxada-aberta", "triceps-frances-polia", "afundo-halteres", "crucifixo-inverso-inclinado", "supino-reto-smith"],
+  exercicios: [
+    { id: "a", area: "triceps", nome: "[CABEÇA LONGA] Tríceps francês na polia", obs: "Cotovelo parado", modelo: "triceps-frances-polia" },
+    { id: "b", area: "triceps", nome: "   [CABEÇA LONGA] Extensão de tríceps acima da cabeça na polia", carga: "17 kg", cargaEm: "2026-12-01" },
+    { id: "app-puxada-aberta", area: "costas", nome: "[Dorsal] Puxada frontal aberta", carga: "50 kg", cargaEm: "2026-12-10", modelo: "puxada-aberta" },
+    { id: "c", area: "costas", nome: "[DORSAL (latíssimo)] Puxada alta pronada (aberta) ", carga: "45 kg", cargaEm: "2026-11-01", fotos: ["f1"] },
+    { id: "d", area: "inferiores", nome: "[Glúteo] Passada com halteres", modelo: "afundo-halteres", obs: ITENS.find((i) => i.id === "afundo-halteres")!.obs },
+    { id: "e", area: "ombro", nome: "Crucifixo inverso com halteres", fotos: ["f2"] },
+    { id: "f", area: "ombro", nome: "Remada alta na polia" },
+    { id: "g", area: "costas", nome: "[DELTOIDE POSTERIOR] Remada alta na polia" },
+    { id: "h", area: "core", nome: "Inventei este" },
+  ],
+  agendamentos: [ag({
+    texto: "TRÍCEPS\n- [CABEÇA LONGA] Tríceps francês na polia — 3x12\n- Tríceps francês na polia: 2x15\n\nCOSTAS\n- [Dorsal] Puxada frontal aberta — 4x10\n- [DELTOIDE POSTERIOR] Remada alta na polia\n- Remada alta na polia 3x10\nTríceps francês na polia é o principal",
+  })],
+  salvos: [{ id: "s", cat: "core", nome: "A", texto: "- Inventei este\n- Nem cadastrei este — 10 por lado" }],
+  dias: { "2026-12-10": { f: true, feitos: ["[cabeça longa] tríceps francês na polia", "remada alta na polia", "outra coisa"] }, "2026-12-11": { a: true } },
+});
+
+test("na primeira vez, os repetidos viram um só, e os treinos e as marcações vão junto", () => {
+  const antes = antesDaListaUnica();
+  const d = comBiblioteca(antes);
+  const por = (id: string) => d.exercicios.find((e) => e.id === id);
+  // fica o que tem o nome da lista, com a observação e o peso dos dois
+  assert.equal(por("a"), undefined);
+  assert.deepEqual(por("b"), {
+    id: "b", area: "triceps", nome: "[CABEÇA LONGA] Extensão de tríceps acima da cabeça na polia",
+    obs: "Cotovelo parado", carga: "17 kg", cargaEm: "2026-12-01", modelo: "triceps-frances-polia",
+  });
+  // entre a pessoa e a cópia do app fica o dela, com o peso mais novo e só a foto dela
+  assert.equal(por("app-puxada-aberta"), undefined);
+  assert.deepEqual([por("c")!.nome, por("c")!.carga, por("c")!.fotos, por("c")!.modelo],
+    ["[DORSAL (latíssimo)] Puxada alta pronada (aberta)", "50 kg", ["f1"], undefined]);
+  assert.equal(d.agendamentos[0].texto,
+    "TRÍCEPS\n- [CABEÇA LONGA] Extensão de tríceps acima da cabeça na polia — 3x12\n- [CABEÇA LONGA] Extensão de tríceps acima da cabeça na polia: 2x15\n\nCOSTAS\n- [DORSAL (latíssimo)] Puxada alta pronada (aberta) — 4x10\n- [DELTOIDE POSTERIOR] Remada alta na polia\n- [Lateral] Remada alta na polia 3x10\nTríceps francês na polia é o principal");
+  assert.deepEqual(d.dias["2026-12-10"], { f: true, feitos: ["[cabeça longa] extensão de tríceps acima da cabeça na polia", "[lateral] remada alta na polia", "outra coisa"] });
+  assert.equal(d.dias["2026-12-11"], antes.dias["2026-12-11"]);
+  assert.deepEqual(d.salvos, antes.salvos);
+  assert.equal(por("h"), antes.exercicios[8]);
+});
+
+test("a lista única corrige a figura trocada e não junta exercícios diferentes de mesmo nome", () => {
+  const d = comBiblioteca(antesDaListaUnica());
+  const por = (id: string) => d.exercicios.find((e) => e.id === id)!;
+  const item = (id: string) => ITENS.find((i) => i.id === id)!;
+  assert.deepEqual([por("d").modelo, por("d").obs], ["passada-halteres", item("passada-halteres").obs]);
+  assert.deepEqual([por("f").modelo, por("f").nome], ["remada-alta", "[Lateral] Remada alta na polia"]);
+  assert.deepEqual([por("g").modelo, por("g").nome], ["remada-alta-deltoide-posterior", "[DELTOIDE POSTERIOR] Remada alta na polia"]);
+  // o do banco inclinado tinha sido confundido com o em pé, e agora chega
+  assert.deepEqual([por("e").nome, por("e").modelo], ["[Posterior] Crucifixo inverso com halteres", undefined]);
+  assert.ok(por("app-crucifixo-inverso-inclinado"));
+  // o que ela tinha excluído continua fora, e cada exercício do app aparece uma vez só
+  const presentes = d.exercicios.map((e) => itemEquivalente(e)?.id).filter((i) => i !== undefined);
+  assert.equal(new Set(presentes).size, presentes.length);
+  assert.deepEqual(ITENS.map((i) => i.id).filter((i) => !presentes.includes(i)).sort(), ["afundo-halteres", "supino-reto-smith"]);
+  assert.equal(d.exercicios.length, ITENS.length - 2 + 1);
+});
+
+test("juntar os repetidos acontece uma vez só, e o backup lembra disso", () => {
+  const d = comBiblioteca(antesDaListaUnica());
+  assert.equal(comBiblioteca(d), d);
+  const volta = lerBackup(JSON.stringify({ dados: d }))!.dados;
+  assert.equal(volta.unificado, true);
+  assert.equal(lerBackup(JSON.stringify({ dados: antesDaListaUnica() }))!.dados.unificado, undefined);
+  // depois disso, dois que ela cadastre com nomes parecidos são escolha dela
+  const dois = { ...d, exercicios: [...d.exercicios, { id: "n1", area: "triceps" as const, nome: "Tríceps acima da cabeça na polia", carga: "10 kg" }] };
+  assert.equal(comBiblioteca(dois), dois);
 });

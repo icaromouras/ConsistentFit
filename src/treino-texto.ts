@@ -7,6 +7,8 @@
  * direto no Node.
  */
 
+import type { Dados } from "./types";
+
 /** O "-" que o app escreve e os marcadores que vêm colados de outros apps. */
 const MARCADOR = /^\s*(?:[-–—•·▪]+\s*|\*\s+)/;
 
@@ -52,6 +54,32 @@ export function trocarNomeDaLinha(linha: string, novo: string): string {
   const trocada = `${marcador}${novo}${linha.slice(marcador.length + nome.length)}`;
   // um nome que pareça séries ("Agachamento 5x5") confundiria a leitura: aí o travessão separa
   return partesDaLinha(trocada).nome === novo ? trocada : `${marcador}${novo} — ${detalhe}`;
+}
+
+/**
+ * Leva nomes novos para todo lugar que guarda o nome do exercício por extenso:
+ * as linhas dos treinos (agendados e salvos) e as marcações de feito. `novo`
+ * recebe o nome como está escrito e devolve o que pôr no lugar, ou undefined
+ * para deixar como está.
+ */
+export function trocarNosTreinos(dados: Dados, novo: (nome: string) => string | undefined): Dados {
+  const noTexto = (texto: string) =>
+    texto.split("\n").map((linha) => {
+      const nome = ehItem(linha) ? novo(partesDaLinha(linha).nome) : undefined;
+      return nome === undefined ? linha : trocarNomeDaLinha(linha, nome);
+    }).join("\n");
+  return {
+    ...dados,
+    agendamentos: dados.agendamentos.map((a) => ({ ...a, texto: noTexto(a.texto) })),
+    salvos: dados.salvos.map((s) => ({ ...s, texto: noTexto(s.texto) })),
+    dias: Object.fromEntries(
+      Object.entries(dados.dias).map(([k, d]) =>
+        d.feitos?.some((n) => novo(n) !== undefined)
+          ? [k, { ...d, feitos: [...new Set(d.feitos.map((n) => chaveNome(novo(n) ?? n)))] }]
+          : [k, d]
+      )
+    ),
+  };
 }
 
 /** Os exercícios de um treino, na chave usada para marcar feito. */

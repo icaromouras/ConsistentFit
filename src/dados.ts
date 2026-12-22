@@ -1,14 +1,14 @@
 import type { Agendamento, AreaEx, Cat, Cores, Dados, DiaInfo, Exercicio, Repet, TemaId, Tipo, TreinoSalvo } from "./types";
 import { comBiblioteca, itemDaBiblioteca } from "./biblioteca.ts";
 import { EH_FOTO, LIMITE_FOTO_CHARS, MAX_FOTOS } from "./fotos.ts";
-import {
-  chaveNome, ehItem, indiceDoCatalogo, partesDaLinha, partirSubgrupoEmEdicao, semNome, trocarNomeDaLinha,
-} from "./treino-texto.ts";
+import { chaveNome, indiceDoCatalogo, partirSubgrupoEmEdicao, semNome, trocarNosTreinos } from "./treino-texto.ts";
 
 export const KEY = "consistentfit-v1";
 const KEY_ANTIGA = "treinos-v1";
-/** cópia intocada de dados que não puderam ser lidos (ver `carregar`) */
+/** cópia intocada de dados que não puderam ser lidos (ver `lerGravado`) */
 const KEY_ILEGIVEL = "consistentfit-ilegivel";
+/** como estava tudo antes de juntar os exercícios repetidos (ver `carregar`) */
+const KEY_ANTES = "consistentfit-antes-de-unificar";
 
 export const VAZIO: Dados = {
   dias: {}, agendamentos: [], salvos: [], exercicios: [], metaAno: 0, anotacoes: "",
@@ -66,7 +66,33 @@ function interpretar(raw: string): Dados {
 }
 
 /** O que está gravado, já com os exercícios que vêm com o app. */
-export const carregar = (): Dados => comBiblioteca(lerGravado());
+export function carregar(): Dados {
+  const gravado = lerGravado();
+  if (!gravado.unificado && gravado.exercicios.length) {
+    // juntar os repetidos mexe em treinos prontos e não tem volta: fica uma cópia de como estava
+    try {
+      localStorage.setItem(KEY_ANTES, localStorage.getItem(KEY) ?? "");
+    } catch {
+      // sem espaço para a cópia: segue sem ela
+    }
+  }
+  try {
+    return comBiblioteca(gravado);
+  } catch (e) {
+    // melhor abrir com tudo como estava do que não abrir
+    console.error("não deu para atualizar os exercícios do app", e);
+    return gravado;
+  }
+}
+
+/** Para "apagar tudo": a cópia de antes também são dados da pessoa. */
+export function esquecerCopiaDeAntes() {
+  try {
+    localStorage.removeItem(KEY_ANTES);
+  } catch {
+    // sem storage não há o que esquecer
+  }
+}
 
 function lerGravado(): Dados {
   try {
@@ -196,26 +222,7 @@ export function renomearExercicio(dados: Dados, id: string, para: string): Dados
 
   // procura pelo catálogo de antes, para pegar também as linhas ligadas de forma tolerante
   const achar = indiceDoCatalogo(dados.exercicios);
-  const ehEle = (nome: string) => achar(nome)?.id === id;
-
-  const noTexto = (texto: string) =>
-    texto.split("\n")
-      .map((l) => (ehItem(l) && ehEle(partesDaLinha(l).nome) ? trocarNomeDaLinha(l, para) : l))
-      .join("\n");
-
-  return {
-    ...dados,
-    exercicios,
-    agendamentos: dados.agendamentos.map((a) => ({ ...a, texto: noTexto(a.texto) })),
-    salvos: dados.salvos.map((s) => ({ ...s, texto: noTexto(s.texto) })),
-    dias: Object.fromEntries(
-      Object.entries(dados.dias).map(([k, d]) =>
-        d.feitos?.some(ehEle)
-          ? [k, { ...d, feitos: [...new Set(d.feitos.map((n) => (ehEle(n) ? chaveNome(para) : n)))] }]
-          : [k, d]
-      )
-    ),
-  };
+  return { ...trocarNosTreinos(dados, (nome) => (achar(nome)?.id === id ? para : undefined)), exercicios };
 }
 
 /* ---------- backup: exportar e importar ---------- */
@@ -403,6 +410,7 @@ export function lerBackup(texto: string): ResultadoImport | null {
       tema: TEMAS_VALIDOS.includes(raiz.tema as TemaId) ? (raiz.tema as TemaId) : "papel",
       cores,
       biblioteca,
+      unificado: raiz.unificado === true || undefined,
     },
     resumo: {
       dias: Object.values(dias).filter(treinou).length,

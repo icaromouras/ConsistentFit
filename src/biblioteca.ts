@@ -1,12 +1,13 @@
 import { ITENS, type ItemBiblioteca } from "./biblioteca-itens.ts";
-import { nomesDoTreino, normalizar, partirSubgrupo } from "./treino-texto.ts";
+import { indiceDoCatalogo, nomesDoTreino, normalizar, partirSubgrupo, trocarNosTreinos } from "./treino-texto.ts";
 import type { AreaEx, Dados, Exercicio } from "./types";
 
 /**
  * Leva os exercícios que vêm com o app para o catálogo da pessoa, sem repetir o
  * que ela já cadastrou. Cada um é entregue uma vez só (`Dados.biblioteca` guarda
  * os ids): o que ela excluir não volta, e os que o app ganhar no futuro entram
- * sozinhos. Também é lógica pura, sem navegador.
+ * sozinhos. Na primeira vez, o que já estava repetido no catálogo vira um só
+ * (`unificar`). Também é lógica pura, sem navegador.
  */
 
 const POR_ID = new Map(ITENS.map((i) => [i.id, i]));
@@ -29,7 +30,8 @@ const EQUIVALENTES: [RegExp, string][] = [
   [/hip[\s-]*thrust|elevacao (?:de|do) quadril/g, "elevacao pelvica"],
   [/(?:levantamento )?terra romeno/g, "stiff"],
   [/step[\s-]*up/g, "subida banco"],
-  [/\bdumb+ells?\b/g, "halter"],
+  [/\b(?:dumb+ells?|alter(?:es)?)\b/g, "halter"],
+  [/\bkick[\s-]*back\b/g, "coice"],
   [/\b(?:cabos?|pulley|roldana)\b/g, "polia"],
   [/\d+\s*(?:°|º|graus?\b)/g, " "],
 ];
@@ -47,7 +49,13 @@ export function chaveDoExercicio(nome: string): string {
   return [...new Set(palavras)].sort().join(" ");
 }
 
-const POR_CHAVE = new Map(ITENS.flatMap((i) => [i.nome, ...i.outros].map((n) => [chaveDoExercicio(n), i] as const)));
+/** O mesmo nome pode servir a dois exercícios, um em cada área: "Remada alta na polia", em costas e em ombro. */
+const POR_CHAVE = new Map<string, ItemBiblioteca[]>();
+for (const item of ITENS) {
+  for (const chave of new Set([item.nome, ...item.outros].map(chaveDoExercicio))) {
+    POR_CHAVE.set(chave, [...(POR_CHAVE.get(chave) ?? []), item]);
+  }
+}
 
 /** Nessas áreas a palavra costuma ficar subentendida: "Corda", em tríceps, é "tríceps corda". */
 const SUBENTENDIDO: Partial<Record<AreaEx, string>> = { triceps: "triceps", biceps: "rosca" };
@@ -59,8 +67,9 @@ const INCLINACAO = /inclinad|declinad|ret[oa]|baix|alt|medi/;
 export function itemEquivalente(e: Pick<Exercicio, "nome" | "area">): ItemBiblioteca | undefined {
   const { grupo, nome } = partirSubgrupo(e.nome);
   const contexto = SUBENTENDIDO[e.area];
-  const item = POR_CHAVE.get(chaveDoExercicio(nome))
-    ?? (contexto && POR_CHAVE.get(chaveDoExercicio(`${contexto} ${nome}`)));
+  const achados = [nome, ...(contexto ? [`${contexto} ${nome}`] : [])]
+    .flatMap((n) => POR_CHAVE.get(chaveDoExercicio(n)) ?? []);
+  const item = achados.find((i) => i.area === e.area) ?? achados[0];
   if (!item) return undefined;
   const outroAngulo = item.area === "peito" && e.area === "peito" && grupo
     && !mesmoSubgrupo(grupo, item.sub) && !INCLINACAO.test(normalizar(nome));
@@ -73,15 +82,20 @@ const semPlural = (g: string) => normalizar(g).trim().replace(/\s+/g, " ").repla
 
 /** O primeiro de cada linha é o que representa os outros. */
 const SINONIMOS_DE_SUBGRUPO = [
-  ["dorsal", "dorsais", "grande dorsal", "latissimo", "largura"],
-  ["meio das costas", "miolo das costas", "romboides", "espessura"],
+  ["dorsal (latissimo)", "dorsal", "dorsais", "grande dorsal", "latissimo", "largura"],
+  [
+    "escapulares (trapezio medio e romboides)", "escapulares", "meio das costas", "miolo das costas", "romboides",
+    "trapezio", "espessura",
+  ],
   ["anterior", "frontal", "deltoide anterior", "ombro anterior"],
   ["lateral", "deltoide lateral", "ombro lateral"],
   ["posterior", "deltoide posterior", "posterior de ombro", "ombro posterior", "posterior de coxa", "isquiotibiais"],
   ["manguito rotador", "manguito"],
   ["quadriceps", "quadriceps femoral"],
   ["panturrilha", "gemeos"],
-  ["abdomen", "abdominal", "abdominais", "abdome", "reto abdominal"],
+  ["reto abdominal e transverso", "abdomen", "abdominal", "abdominais", "abdome", "reto abdominal"],
+  ["obliquos e quadrado lombar", "obliquo", "obliquos"],
+  ["eretores e multifidos", "eretores", "eretores da espinha", "lombar"],
 ].map((nomes) => nomes.map(semPlural));
 
 const chaveSubgrupo = (g: string) => {
@@ -90,6 +104,98 @@ const chaveSubgrupo = (g: string) => {
 };
 
 const mesmoSubgrupo = (a: string, b: string) => chaveSubgrupo(a) === chaveSubgrupo(b);
+
+const comSubgrupo = (grupo: string, nome: string) => (grupo ? `[${grupo}] ${nome}` : nome);
+
+/** Onde pôr cada exercício do app: no subgrupo que estes já usam, com a grafia deles, ou no sugerido. */
+function subgrupoPara(exercicios: Exercicio[]): (item: ItemBiblioteca) => string {
+  const usados = exercicios.map((e) => ({ area: e.area, grupo: partirSubgrupo(e.nome).grupo }));
+  return (item) =>
+    (item.sub && usados.find((u) => u.area === item.area && u.grupo && mesmoSubgrupo(u.grupo, item.sub))?.grupo)
+    || item.sub;
+}
+
+/* ---------- juntar os repetidos ---------- */
+
+const ehCopia = (e: Exercicio) => e.id.startsWith("app-");
+
+/** Uma observação igual a uma destas foi o app que escreveu, não a pessoa. */
+const TEXTOS_DO_APP = new Set(ITENS.map((i) => i.obs));
+
+/**
+ * Consta como entregue sem ter chegado: o app tomava o crucifixo inverso em pé,
+ * com halteres, pelo do banco inclinado.
+ */
+const NAO_CHEGARAM = ["crucifixo-inverso-inclinado"];
+
+/** Iguais nisto, dois nomes só diferem em maiúscula, acento, espaço ou no "alteres" sem h. */
+const grafia = (nome: string) => normalizar(nome).replace(/\balteres\b/g, "halteres").replace(/\s+/g, " ").trim();
+
+/**
+ * Uma vez por catálogo: o que a pessoa cadastrou e o que o app trouxe viram uma
+ * lista só. Entre dois que são o mesmo exercício fica o dela, com o peso e as
+ * fotos de ambos, e os treinos e as marcações de feito passam para o nome que
+ * ficou. Quem o app não reconhece não é tocado.
+ */
+function unificar(dados: Dados): Dados {
+  const iguais = new Map<ItemBiblioteca, Exercicio[]>();
+  for (const e of dados.exercicios) {
+    const item = itemEquivalente(e);
+    if (item) iguais.set(item, [...(iguais.get(item) ?? []), e]);
+  }
+
+  const dela = dados.exercicios.filter((e) => !ehCopia(e));
+  const subgrupo = subgrupoPara(dela);
+  const ehDela = (area: AreaEx, grupo: string) =>
+    dela.some((e) => e.area === area && partirSubgrupo(e.nome).grupo === grupo);
+
+  const mesmoNome = (e: Exercicio, item: ItemBiblioteca) => grafia(partirSubgrupo(e.nome).nome) === grafia(item.nome);
+  const preferencia = (e: Exercicio, item: ItemBiblioteca) =>
+    (ehCopia(e) ? 0 : 4) + (e.area === item.area ? 2 : 0) + (mesmoNome(e, item) ? 1 : 0);
+
+  const nomeFinal = (e: Exercicio, item: ItemBiblioteca) => {
+    const { grupo, nome } = partirSubgrupo(e.nome);
+    const curto = mesmoNome(e, item) ? item.nome : nome.trim();
+    if (e.area !== item.area) return comSubgrupo(grupo ?? "", curto);
+    // o subgrupo que ela escolheu fica; quem está solto, ou num que só o app usava, vai para o da lista única
+    const escolhido = grupo && (!ehCopia(e) || ehDela(e.area, grupo)) && grafia(grupo) !== grafia(subgrupo(item));
+    return comSubgrupo(escolhido ? grupo : subgrupo(item), curto);
+  };
+
+  const ficou = new Map<Exercicio, Exercicio>(); // cada um de antes → o que está no lugar dele
+  for (const [item, todos] of iguais) {
+    todos.sort((a, b) => preferencia(b, item) - preferencia(a, item));
+    const fica = todos[0];
+    const peso = todos.filter((e) => e.carga?.trim())
+      .sort((a, b) => (b.cargaEm ?? "").localeCompare(a.cargaEm ?? ""))[0];
+    const fotos = [...new Set(todos.flatMap((e) => e.fotos ?? []))];
+    const unido: Exercicio = {
+      ...fica,
+      nome: nomeFinal(fica, item),
+      obs: todos.map((e) => e.obs?.trim()).find((o) => o && !TEXTOS_DO_APP.has(o)) ?? item.obs,
+      ...(peso && { carga: peso.carga, cargaEm: peso.cargaEm }),
+      ...(fotos.length > 0 && { fotos }),
+      // quem já tem foto da pessoa continua só com ela
+      modelo: fica.modelo || !fotos.length ? item.id : undefined,
+    };
+    todos.forEach((e) => ficou.set(e, unido));
+  }
+
+  const achar = indiceDoCatalogo(dados.exercicios);
+  const treinos = trocarNosTreinos(dados, (nome) => {
+    const antes = achar(nome);
+    const agora = antes && ficou.get(antes)?.nome;
+    return agora === antes?.nome.trim() ? undefined : agora;
+  });
+
+  const presentes = new Set([...iguais.keys()].map((i) => i.id));
+  return {
+    ...treinos,
+    exercicios: [...new Set(dados.exercicios.map((e) => ficou.get(e) ?? e))],
+    biblioteca: dados.biblioteca?.filter((id) => presentes.has(id) || !NAO_CHEGARAM.includes(id)),
+    unificado: true,
+  };
+}
 
 /* ---------- a entrega ---------- */
 
@@ -108,14 +214,14 @@ function semRepetidos(dados: Dados): Dados {
   const copias = new Map<string, Exercicio>();
   for (const e of dados.exercicios) {
     const item = itemDaBiblioteca(e.modelo);
-    if (item && e.id === `app-${item.id}` && !e.carga && !e.fotos?.length && e.obs === item.obs
+    if (item && ehCopia(e) && !e.carga && !e.fotos?.length && e.obs === item.obs
       && partirSubgrupo(e.nome).nome === item.nome && !emTreino.has(semGrupo(e.nome))) copias.set(item.id, e);
   }
   if (!copias.size) return dados;
 
   const sobram = new Set<Exercicio>();
   const exercicios = dados.exercicios.map((e) => {
-    if (e.modelo || e.id.startsWith("app-")) return e;
+    if (e.modelo || ehCopia(e)) return e;
     const item = itemEquivalente(e);
     const copia = item && copias.get(item.id);
     if (!copia || copia.area !== e.area) return e;
@@ -126,7 +232,7 @@ function semRepetidos(dados: Dados): Dados {
 }
 
 export function comBiblioteca(gravados: Dados): Dados {
-  const dados = semRepetidos(gravados);
+  const dados = gravados.unificado ? semRepetidos(gravados) : unificar(gravados);
   const entregues = new Set(dados.biblioteca);
   const novos = ITENS.filter((i) => !entregues.has(i.id));
   if (!novos.length) return dados;
@@ -144,12 +250,7 @@ export function comBiblioteca(gravados: Dados): Dados {
     };
   });
 
-  const subgrupos = dados.exercicios.map((e) => ({ area: e.area, grupo: partirSubgrupo(e.nome).grupo }));
-  const nomeCom = (i: ItemBiblioteca) => {
-    if (!i.sub) return i.nome;
-    const dela = subgrupos.find((s) => s.area === i.area && s.grupo && mesmoSubgrupo(s.grupo, i.sub))?.grupo;
-    return `[${dela ?? i.sub}] ${i.nome}`;
-  };
+  const subgrupo = subgrupoPara(dados.exercicios);
 
   return {
     ...dados,
@@ -157,7 +258,7 @@ export function comBiblioteca(gravados: Dados): Dados {
       ...exercicios,
       // o id fixo faz a entrega dar sempre no mesmo resultado, mesmo repetida antes de gravar
       ...novos.filter((i) => !jaTem.has(i.id)).map((i): Exercicio => (
-        { id: `app-${i.id}`, area: i.area, nome: nomeCom(i), obs: i.obs, modelo: i.id }
+        { id: `app-${i.id}`, area: i.area, nome: comSubgrupo(subgrupo(i), i.nome), obs: i.obs, modelo: i.id }
       )),
     ],
     biblioteca: [...entregues, ...novos.map((i) => i.id)],
