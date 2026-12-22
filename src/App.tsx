@@ -268,7 +268,7 @@ export default function App() {
           minHeight: "100svh", maxWidth: 620, margin: "0 auto", background: C.paper, color: C.ink, fontFamily: FONTE.sans,
           paddingTop: "max(14px, env(safe-area-inset-top))",
           paddingRight: "max(16px, env(safe-area-inset-right))",
-          paddingBottom: `calc(var(--barra) + ${erro ? 120 : versaoNova ? 92 : 28}px)`,
+          paddingBottom: "calc(var(--pe) + 28px)",
           paddingLeft: "max(16px, env(safe-area-inset-left))",
         }}
       >

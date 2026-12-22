@@ -13,7 +13,7 @@
  */
 const PREFIXO = "consistentfit-";
 const CACHE = PREFIXO + VERSAO;
-/** quanto se espera a rede antes de abrir com a página guardada */
+/** quanto se espera por uma das duas fontes, a rede e o que está guardado, antes de tentar a outra */
 const ESPERA_MS = 1500;
 
 self.addEventListener("install", (e) => {
@@ -39,19 +39,24 @@ self.addEventListener("activate", (e) => {
   })());
 });
 
-const guardado = async (pedido) => (await caches.open(CACHE)).match(pedido, { ignoreVary: true });
+/* O iPhone às vezes derruba o armazenamento de um app que ficou em segundo plano: a
+   cópia guardada pode falhar ou nunca responder. Por isso ela e a rede são sempre
+   duas tentativas independentes, e basta uma dar certo para o app abrir. */
+const guardado = (pedido) => caches.open(CACHE).then((c) => c.match(pedido, { ignoreVary: true })).catch(() => undefined);
+const espera = () => new Promise((ok) => setTimeout(ok, ESPERA_MS));
 
 async function arquivo(pedido) {
-  return (await guardado(pedido)) ?? fetch(pedido);
+  const copia = guardado(pedido);
+  return (await Promise.race([copia, espera()])) ?? fetch(pedido).catch(async (erro) => (await copia) ?? Promise.reject(erro));
 }
 
 async function pagina(pedido) {
-  const copia = await guardado("./");
-  if (!copia) return fetch(pedido);
+  const copia = guardado("./");
   // "no-cache" pergunta ao servidor se mudou, em vez de confiar nos 10 minutos do GitHub Pages
-  const daRede = fetch(pedido.url, { cache: "no-cache" }).then((r) => (r.ok && !r.redirected ? r : copia));
-  const cansou = new Promise((ok) => setTimeout(() => ok(copia), ESPERA_MS));
-  return Promise.race([daRede, cansou]).catch(() => copia);
+  const daRede = fetch(pedido.url, { cache: "no-cache" })
+    .then(async (r) => (r.ok && !r.redirected ? r : (await copia) ?? fetch(pedido)));
+  const cansou = espera().then(async () => (await copia) ?? daRede);
+  return Promise.race([daRede, cansou]).catch(async () => (await copia) ?? fetch(pedido));
 }
 
 self.addEventListener("fetch", (e) => {

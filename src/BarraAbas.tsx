@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import Icone from "./Icone";
 import { FONTE } from "./temas";
 import { useTema } from "./tema-ctx";
@@ -13,9 +14,20 @@ interface Props {
   aviso?: React.ReactNode;
 }
 
-/** As cinco seções do app, sempre ao alcance do polegar. A altura é a --barra do index.css. */
+/** As cinco seções do app, sempre ao alcance do polegar. A altura das abas é a --barra do index.css. */
 export default function BarraAbas({ atual, aoTocar, aviso }: Props) {
   const { C, tema } = useTema();
+  // o aviso cobre um pedaço a mais da tela: o index.css usa a altura dele para que
+  // os botões de concluir e o fim da página fiquem acima, e não atrás
+  const avisoRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = avisoRef.current!;
+    const olheiro = new ResizeObserver(() => {
+      document.documentElement.style.setProperty("--aviso", `${el.offsetHeight}px`);
+    });
+    olheiro.observe(el);
+    return () => olheiro.disconnect();
+  }, []);
   return (
     <div
       className="barra"
@@ -24,7 +36,7 @@ export default function BarraAbas({ atual, aoTocar, aviso }: Props) {
         background: C.panel, borderTop: `1px solid ${C.line}`, fontFamily: FONTE.sans,
       }}
     >
-      {aviso}
+      <div ref={avisoRef}>{aviso}</div>
       <nav
         aria-label="Seções do app"
         style={{

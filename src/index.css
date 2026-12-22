@@ -24,6 +24,8 @@
   /* altura da barra de abas: cresce com a área do traço de início do iPhone,
      descontado o respiro que a barra já tem embaixo dos nomes */
   --barra: calc(60px + max(0px, env(safe-area-inset-bottom) - 8px));
+  /* o que está coberto no pé da tela: a barra e o aviso preso a ela, se houver (BarraAbas.tsx) */
+  --pe: calc(var(--barra) + var(--aviso, 0px));
 }
 
 * {
@@ -88,10 +90,10 @@ button:disabled {
   inset: var(--folga, -4px);
 }
 
-/* Botões de concluir de um formulário comprido: ficam à mão, logo acima da barra de abas */
+/* Botões de concluir de um formulário comprido: ficam à mão, logo acima do que cobre o pé da tela */
 .acoes {
   position: sticky;
-  bottom: calc(var(--barra) - 1px);
+  bottom: calc(var(--pe) - 1px);
   z-index: 5;
   display: flex;
   gap: 8px;
@@ -101,7 +103,7 @@ button:disabled {
 
 /* O que a rolagem procura (useAcompanhar) para com folga em cima e acima da barra de abas */
 .trazer {
-  scroll-margin: 10px 0 calc(var(--barra) + 12px);
+  scroll-margin: 10px 0 calc(var(--pe) + 12px);
 }
 
 .cel {
