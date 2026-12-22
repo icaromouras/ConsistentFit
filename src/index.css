@@ -18,7 +18,7 @@
   font-display: swap;
 }
 
-/* --ink, --soft e --paper vêm do tema em uso (App.tsx) */
+/* --ink e --soft vêm do tema em uso (App.tsx); o fundo da página, --paper, é usado no index.html */
 
 :root {
   /* altura da barra de abas: cresce com a área do traço de início do iPhone,
@@ -39,7 +39,6 @@ html {
 
 body {
   margin: 0;
-  background: var(--paper);
 }
 
 #root {

@@ -12,6 +12,7 @@ import {
   limparFotos, mensagemDeFalha, novoIdFoto,
 } from "./fotos-db";
 import { esquecerRascunhos, rolagemSuave, useHoje } from "./ganchos";
+import { useVersaoNova } from "./versao";
 import BarraAbas, { type Aba } from "./BarraAbas";
 import Mes from "./abas/Mes";
 import Ano from "./abas/Ano";
@@ -34,6 +35,7 @@ export default function App() {
   const [cursor, setCursor] = useState(() => mesDe(hoje));
   const [sel, setSel] = useState<string | null>(null);
   const [subTreinos, setSubTreinos] = useState<"salvos" | "exercicios">("salvos");
+  const versaoNova = useVersaoNova();
 
   /* --- os dados e a gravação ---
      dadosRef é sempre o estado mais novo, mesmo antes de a tela redesenhar: é o
@@ -100,12 +102,17 @@ export default function App() {
   }, [hoje, sel]);
 
   const ctx = useMemo(() => montarCtx(dados.tema, dados.cores), [dados.tema, dados.cores]);
-  const { C, est, tab, legivel } = ctx;
+  const { C, est, tab, legivel, primario } = ctx;
 
-  // o que fica fora do React: as cores usadas no index.css e a barra do navegador
+  // o que fica fora do React: as cores usadas no index.css, o fundo e a barra do navegador
   useLayoutEffect(() => {
     for (const nome of ["ink", "soft", "paper"] as const) document.documentElement.style.setProperty(`--${nome}`, C[nome]);
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", C.paper);
+    try {
+      localStorage.setItem("consistentfit-fundo", C.paper); // o index.html pinta com ela na próxima abertura
+    } catch {
+      // sem espaço ou sem storage: a próxima abertura começa na cor padrão
+    }
   }, [C]);
 
   const setDia = useCallback((chave: string, patch: Partial<DiaInfo>) => {
@@ -261,7 +268,7 @@ export default function App() {
           minHeight: "100svh", maxWidth: 620, margin: "0 auto", background: C.paper, color: C.ink, fontFamily: FONTE.sans,
           paddingTop: "max(14px, env(safe-area-inset-top))",
           paddingRight: "max(16px, env(safe-area-inset-right))",
-          paddingBottom: `calc(var(--barra) + ${erro ? 120 : 28}px)`,
+          paddingBottom: `calc(var(--barra) + ${erro ? 120 : versaoNova ? 92 : 28}px)`,
           paddingLeft: "max(16px, env(safe-area-inset-left))",
         }}
       >
@@ -407,7 +414,7 @@ export default function App() {
         aoTocar={irPara}
         // sem conseguir gravar, tudo o que for marcado se perde ao fechar o app: o
         // aviso fica preso à barra, à vista em qualquer ponto da tela
-        aviso={erro && (
+        aviso={erro ? (
           <p
             role="alert"
             style={{ margin: 0, padding: "10px 16px", borderLeft: `4px solid ${C.perigo}`, borderBottom: `1px solid ${C.line}`, fontSize: 14, lineHeight: 1.45, color: C.ink }}
@@ -415,6 +422,14 @@ export default function App() {
             <strong>O app não está conseguindo salvar.</strong> Exporte um backup em Dados agora: até isso se resolver, o
             que você marcar pode se perder ao fechar.
           </p>
+        ) : versaoNova && (
+          <div
+            role="status"
+            style={{ display: "flex", alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: "4px 14px", padding: "8px 16px", borderBottom: `1px solid ${C.line}`, fontSize: 15, color: C.ink }}
+          >
+            Chegou uma versão nova do app.
+            <button style={{ ...primario(), minHeight: 44, fontSize: 15 }} onClick={() => location.reload()}>Atualizar</button>
+          </div>
         )}
       />
     </TemaCtx.Provider>

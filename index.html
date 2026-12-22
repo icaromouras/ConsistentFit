@@ -12,6 +12,22 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <title>ConsistentFit</title>
+    <style>
+      html { background: var(--paper, #E8E7DD); }
+    </style>
+    <script>
+      // o fundo do tema escolhido, antes de o app carregar: sem isto o tema escuro
+      // abre com um clarão. Quem guarda a cor é o App.tsx.
+      try {
+        const fundo = localStorage.getItem("consistentfit-fundo");
+        if (fundo) {
+          document.documentElement.style.setProperty("--paper", fundo);
+          document.querySelector('meta[name="theme-color"]').content = fundo;
+        }
+      } catch {
+        // sem acesso ao armazenamento, fica a cor padrão
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

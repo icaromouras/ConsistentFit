@@ -5,6 +5,7 @@ import { useTema } from "../tema-ctx";
 import { baixarBackup, lerBackup, treinou } from "../dados";
 import { tamanhoLegivel } from "../fotos";
 import { embutirFotos, fotosDe, tamanhoDasFotos } from "../fotos-db";
+import { VERSAO } from "../versao";
 import Icone from "../Icone";
 
 interface Props {
@@ -163,6 +164,10 @@ export default function Ajustes({ dados, importar, apagarTudo }: Props) {
       >
         Apagar tudo
       </button>
+
+      <p style={{ ...est.dica, textAlign: "center", marginTop: 20 }}>
+        Versão de {new Date(VERSAO).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}
+      </p>
     </>
   );
 }
