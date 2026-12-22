@@ -7,6 +7,8 @@ const G=Math.PI/180;
 export function quadro(a,b,c,d){const m=(x,y)=>{const X=x.clone().normalize();const Z=X.clone().cross(y).normalize();const Y=Z.clone().cross(X);return new THREE.Matrix4().makeBasis(X,Y,Z);};
   return new THREE.Quaternion().setFromRotationMatrix(m(c,d).multiply(m(a,b).transpose()));}
 const meio=(q,t)=>new THREE.Quaternion().slerp(q,t);
+/** que parte do corpo é este ponto da pose de descanso */
+export const parte=(x,y)=>{x=Math.abs(x);return y>1.5&&x<.12?"cabeça":x>.22&&y>.9?(x>.47?"mão":x>.36?"antebraço":"braço"):y>1.2?"peito":y>.9?"quadril":y>.55?"coxa":"perna";};
 export class Boneco{
   constructor(modelo,tex){
     this.grupo=new THREE.Group(); this.o={}; this.h={}; this.t={}; const bones=[]; const bases=modelo.ossos;
@@ -21,8 +23,10 @@ export class Boneco{
         const n=g.attributes.normal,s={}; p.orig.forEach((o,i)=>{(s[o]??=V()).add(V().fromBufferAttribute(n,i));}); p.orig.forEach((o,i)=>{const x=s[o].clone().normalize();n.setXYZ(i,x.x,x.y,x.z);}); }
       const m=new THREE.SkinnedMesh(g,tex(nome,this)); m.bind(this.esq,new THREE.Matrix4()); m.castShadow=nome!=="olhos"; m.receiveShadow=true; m.frustumCulled=false; this.grupo.add(m); this.malhas[nome]=m;
     }
-    this.medir();
+    this.medir(); const r=this.malhas.corpo.geometry.attributes.rest; this.pele={}; for(let i=0;i<r.count;i+=3)(this.pele[parte(r.getX(i),r.getY(i))]??=[]).push(i);
   }
+  /** ponto mais baixo destas partes do corpo, na pose atual */
+  fundo(partes){const o=this.malhas.corpo,p=V();let y=9;for(const n of partes)for(const i of this.pele[n]){o.getVertexPosition(i,p);y=Math.min(y,p.y);}return y;}
   medir(){ const h=this.h; this.L={}; for(const s of["L","R"]){ const d=(a,b)=>h[b].clone().sub(h[a]); const u=d("upperarm01."+s,"lowerarm01."+s),f=d("lowerarm01."+s,"wrist."+s);
       const mao=d("wrist."+s,"finger3-1."+s).normalize(); const pol=d("finger5-1."+s,"finger2-1."+s); const g=pol.addScaledVector(mao,-pol.dot(mao)).normalize();
       let n=mao.clone().cross(g).normalize(); if(n.y>0)n.negate(); // palma: na pose de descanso aponta para baixo
@@ -33,9 +37,11 @@ export class Boneco{
   mundoQ(n){const q=new THREE.Quaternion(); this.o[n].updateWorldMatrix(true,false); return this.o[n].getWorldQuaternion(q);}
   mundoP(n){const p=V(); this.o[n].updateWorldMatrix(true,false); return this.o[n].getWorldPosition(p);}
   porQ(n,Q){const pq=this.mundoQ(this.pai[n]); this.o[n].quaternion.copy(pq.invert().multiply(Q));}
-  /** pose = {quadril:{p,inc,giro,lado}, coluna:[flex,lado,giro], cabeca:[flex,giro], maos:{L,R}, pes:{L,R}, ombro} */
-  posar(z){ this.zerar(); const o=this.o; const E=(x,y,zz)=>new THREE.Quaternion().setFromEuler(new THREE.Euler(x*G,y*G,zz*G,"YXZ"));
-    const q=z.quadril??{}; const Q=E(q.inc??0,q.giro??0,q.lado??0); o.root.quaternion.copy(Q); const centro=this.centroQuadril(); const p=v(q.p??[0,centro.y,0]);
+  /** pose = {quadril:{p,inc,giro,lado,rol}, coluna:[flex,lado,giro], cabeca:[flex,giro], maos:{L,R}, pes:{L,R}, ombro} */
+  posar(z){ this.pose(z); if(z.assenta){ // desce ou sobe o corpo até estas partes encostarem na altura pedida
+      const{em=0,partes=["cabeça","peito","quadril","coxa"]}=z.assenta===true?{}:z.assenta; const q={...z.quadril,p:[...z.quadril.p]}; for(let i=0;i<2;i++){q.p[1]-=this.fundo(partes)-em+.007;this.pose({...z,quadril:q});} } return this; }
+  pose(z){ this.zerar(); const o=this.o; const E=(x,y,zz)=>new THREE.Quaternion().setFromEuler(new THREE.Euler(x*G,y*G,zz*G,"YXZ"));
+    const q=z.quadril??{}; const Q=E(q.inc??0,q.giro??0,q.lado??0).multiply(E(0,q.rol??0,0)); o.root.quaternion.copy(Q); const centro=this.centroQuadril(); const p=v(q.p??[0,centro.y,0]);
     o.root.position.copy(p).sub(centro.clone().sub(this.h.root).applyQuaternion(Q));
     const c=z.coluna??[0,0,0]; for(const [n,t] of [["spine05",.15],["spine04",.25],["spine03",.25],["spine02",.2],["spine01",.15]])o[n].quaternion.copy(E(c[0]*t,c[2]*t,c[1]*t));
     const k=z.cabeca??[0,0]; for(const [n,t] of [["neck01",.35],["neck02",.25],["neck03",.15],["head",.25]])o[n].quaternion.copy(E(k[0]*t,k[1]*t,(k[2]??0)*t));

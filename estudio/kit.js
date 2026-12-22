@@ -35,3 +35,33 @@ export const cintura=(s=1)=>({p:[.2*s,1.02,.06],g:[-.25*s,.15,1],cot:[1*s,.1,-.7
 export const m3=(a,b,c,t)=>a.map((x,i)=>{const k=2*b[i]-(x+c[i])/2;return(1-t)*(1-t)*x+2*t*(1-t)*k+t*t*c[i];});
 /** posições presas ao tronco inclinado */
 export const maosDe=(b)=>[b.ult.L.mao,b.ult.R.mao];
+
+/* ---- no chão: a cabeça aponta para -z de costas e para +z de bruços ---- */
+/** deitado de costas; pel > 0 enrola a pelve (lombar no chão) */
+export const decostas=({y=.088,z=0,pel=0,coluna=[0,0,0],cabeca=[-3,0],pes}={})=>({quadril:{p:[0,y,z],inc:-90-pel},coluna,cabeca,pes:pes??par({p:[.15,0,z+.42],dir:[.12,0,1],joe:[.12,1,.3]})});
+/** perna no ar, pelos ângulos da coxa e da canela no plano de lado (0 = ao longo do chão, para os pés; 90 = para cima) */
+export const pernaAr=(cx,cn,fora=.02,pe)=>{const d=(a)=>[fora,Math.sin(a*G),Math.cos(a*G)];const n=cn+(pe??70);return{co:d(cx),ca:d(cn),joe:[fora,Math.sin((cx+90)*G),Math.cos((cx+90)*G)],dir:[fora,Math.sin(n*G),Math.cos(n*G)]};};
+/** pé que apoia só a ponta, com a sola para trás (prancha, flexão) */
+export const PT=78*G,SO=.045,TY=.088*Math.cos(PT)+.125*Math.sin(PT)+SO,TZ=.088*Math.sin(PT)-.125*Math.cos(PT); // SO: altura da dobra dos dedos sobre a sola
+/** corpo reto de bruços: ombros na altura hs e em z = zo; hp = quadril fora da linha (+ sobe) */
+export const reto=({hs=.3,zo=.46,ha=TY,hp=0,afast=.07,cabeca=[-8,0],coluna}={})=>{const a=Math.asin((hs+.026-ha)/1.335),c=[0,Math.sin(a),Math.cos(a)],q=[0,hs+.026-.456*c[1]+hp,zo-.456*c[2]];const tz=q[2]-.873*c[2];const d=hp?Math.atan2(hp,.456)/G:0;
+  return{quadril:{p:q,inc:90-a/G+d},coluna:coluna??[-d,0,0],cabeca,pes:par({p:[afast,ha-TY+SO,tz-TZ],dir:[0,0,1],joe:[0,-1,.2],pont:78,ponta:true,dedos:74})};};
+/** quatro apoios: joelhos sob o quadril (em z), mãos sob os ombros */
+export const quatro=({z=0,y=.49,inc=77,afast=.0,coluna=[0,0,0],cabeca=[-10,0],giro=0,lado=0}={})=>({quadril:{p:[0,y,z],inc,giro,lado},coluna,cabeca,pes:par({co:[afast,-1,0],ca:[0,-.05,-1],dir:[0,-.12,-1],cima:[0,-1,.12]})});
+/** mão espalmada no chão (ou em y), dedos para a frente */
+export const palma=(x,z,{y=0,dir=[0,0,1],g=[-1,0,0],cot=[.35,0,-1]}={})=>({p:[x,y+.013,z],g,dir,cot,solta:.07});
+/** antebraço no chão */
+export const antebraco=(x=-.12)=>({ub:[.02,-1,0],fa:[x,.05,1],g:[0,1,0]});
+/** de lado, apoiado no braço direito: cabeça para -x, frente para +z; hs = altura do ombro de baixo, hp = quadril fora da linha */
+export const delado=({hs=.315,hp=0,ha=.115,cabeca,pes}={})=>{const L1=.16,L2=.30,g=Math.PI/180;const a=Math.asin((hs+.2-ha)/1.335);const S=[-.456*Math.cos(a),hs+.208*Math.cos(a)];const qy=S[1]-.456*Math.sin(a)+hp;
+  const l=Math.asin((qy-ha)/.873);let tr=a,pv=a;for(let i=0;i<30;i++){pv=(tr+l)/2;const y=qy+L1*Math.sin(pv)+L2*Math.sin(tr);tr+=(S[1]-y)/.35;}const qx=S[0]+L1*Math.cos(pv)+L2*Math.cos(tr);
+  const pt=(k,z)=>{const u=[Math.cos(l+k*g),-Math.sin(l+k*g),z];return{co:u,ca:u,joe:[0,0,1],dir:[0,0,1],cima:[-u[0],-u[1],0]};};
+  return{quadril:{p:[qx,qy,0],inc:0,lado:90-pv/g},coluna:[0,(pv-tr)/g,0],cabeca:cabeca??[0,0,(tr-a)/g],pes:pes??{R:pt(-3.6,0),L:pt(3.4,0)}};};
+/** onde ficam os ombros [y, z], com a pelve em q inclinada `inc` e a coluna flexionada `fx` (mesma divisão por vértebra do boneco) */
+export const ombros=(q,inc,fx)=>{let y=q[1],z=q[2];for(const[l,w]of[[.092,.15],[.061,.40],[.061,.65],[.137,.85],[.105,1]]){const a=(inc+fx*w)*G;y+=l*Math.cos(a);z+=l*Math.sin(a);}const a=(inc+fx)*G;return[y-.03*Math.sin(a),z+.03*Math.cos(a)];};
+/** a flexão da coluna que deixa os ombros na altura y */
+export const flexao=(q,inc,y)=>{let a=-90,b=110;for(let i=0;i<30;i++){const k=(a+b)/2;ombros(q,inc,k)[0]>y?a=k:b=k;}return(a+b)/2;};
+/** eixos do tronco inclinado `inc` e girado `gi` no próprio eixo (+ = para a esquerda dele) */
+export const peR=(inc,gi)=>{const T=pe(inc),c=Math.cos(gi*G),s=Math.sin(gi*G);return(x,k,n)=>T(x*c+n*s,k,-x*s+n*c);};
+/** perna dobrada: u = direção da coxa, w = da canela; pl = ponta do pé esticada, em graus */
+export const dobrada=(u,w,pl=20)=>{const U=unit(u),W=unit(w),c=Math.cos(pl*G),s=Math.sin(pl*G);return{co:U,ca:W,joe:U,dir:U.map((x,i)=>c*x+s*W[i]),cima:U.map((x,i)=>s*x-c*W[i])};};
