@@ -495,8 +495,12 @@ inclusive no subgrupo. O trecho encontrado fica destacado; áreas sem resultado
 somem inteiras; `×` (ou Esc) limpa. Durante a busca, esconda os `+ Novo`. O
 exercício aberto para edição continua visível mesmo se o nome deixar de casar.
 
-Áreas vazias colapsam (só cabeçalho + `+ Novo`); a dica de ajuda aparece uma
-única vez, quando o catálogo inteiro está vazio.
+**As áreas começam todas fechadas**, só com nome, contagem e `+ Novo`: tocar no
+nome abre ou fecha, e várias podem ficar abertas. Trocar de aba e voltar não as
+fecha. Aberta, o cabeçalho fica preso ao alto da tela enquanto se rola, para
+fechá-la do meio da lista. `+ Novo` abre a área; a busca mostra os achados mesmo
+nas fechadas; fechar uma área com um cartão em edição vale como "Pronto". A dica
+de ajuda aparece uma única vez, quando o catálogo inteiro está vazio.
 
 ### 7.1 Fotos da execução
 

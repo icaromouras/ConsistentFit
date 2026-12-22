@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { Agendamento, Cores, Dados, DiaInfo, Exercicio, TemaId, Tipo, TreinoSalvo } from "./types";
+import type { Agendamento, AreaEx, Cores, Dados, DiaInfo, Exercicio, TemaId, Tipo, TreinoSalvo } from "./types";
 import { FONTE } from "./temas";
 import { TemaCtx, montarCtx } from "./tema-ctx";
 import {
@@ -35,6 +35,8 @@ export default function App() {
   const [cursor, setCursor] = useState(() => mesDe(hoje));
   const [sel, setSel] = useState<string | null>(null);
   const [subTreinos, setSubTreinos] = useState<"salvos" | "exercicios">("salvos");
+  // aqui, e não na tela dos exercícios, para trocar de aba e voltar sem as áreas se fecharem
+  const [areasAbertas, setAreasAbertas] = useState<ReadonlySet<AreaEx>>(() => new Set());
   const versaoNova = useVersaoNova();
 
   /* --- os dados e a gravação ---
@@ -371,6 +373,8 @@ export default function App() {
                 renomearEx={renomearEx}
                 delEx={delEx}
                 addFoto={addFoto}
+                abertas={areasAbertas}
+                setAbertas={setAreasAbertas}
               />
             )}
           </>

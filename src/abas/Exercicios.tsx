@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, type Dispatch, type SetStateAction } from "react";
+import { flushSync } from "react-dom";
 import type { AreaEx, Exercicio } from "../types";
 import { diaMes } from "../temas";
 import { useTema } from "../tema-ctx";
@@ -22,11 +23,14 @@ interface Props {
   renomearEx: (id: string, nome: string) => void;
   delEx: (id: string) => void;
   addFoto: (id: string, foto: string) => Promise<string | null>;
+  /** áreas abertas; a lista começa toda fechada, para achar o grupo do dia sem rolar por todos */
+  abertas: ReadonlySet<AreaEx>;
+  setAbertas: Dispatch<SetStateAction<ReadonlySet<AreaEx>>>;
 }
 
 const comGrupo = (grupo: string | null, nome: string) => (grupo ? `[${grupo}] ${nome}` : nome);
 
-export default function Exercicios({ exercicios, hojeIso, addEx, upEx, renomearEx, delEx, addFoto }: Props) {
+export default function Exercicios({ exercicios, hojeIso, addEx, upEx, renomearEx, delEx, addFoto, abertas, setAbertas }: Props) {
   const { C, est, cor, tema, primario, pilula } = useTema();
   const [busca, setBusca] = useState("");
 
@@ -81,8 +85,25 @@ export default function Exercicios({ exercicios, hojeIso, addEx, upEx, renomearE
     if (!exercicios.some((x) => x.id !== e.id && chaveNome(x.nome) === chaveNome(nome))) renomearEx(e.id, nome);
   });
 
+  const mostrarArea = (area: AreaEx) => setAbertas((a) => new Set(a).add(area));
+
+  const alternarArea = (area: AreaEx, secao: Element | null) => {
+    const abrindo = !abertas.has(area);
+    // fechar a área com um cartão em edição dentro vale como o "pronto"
+    if (!abrindo && exercicios.find((e) => e.id === edicao?.id)?.area === area) concluir();
+    flushSync(() => setAbertas((a) => {
+      const n = new Set(a);
+      if (abrindo) n.add(area);
+      else n.delete(area);
+      return n;
+    }));
+    // fechada pelo cabeçalho preso ao alto, a área ficaria fora da tela
+    if (!abrindo) secao?.scrollIntoView({ block: "nearest" });
+  };
+
   const abrirEdicao = (e: Exercicio) => {
     concluir();
+    mostrarArea(e.area);
     setEdicao({ id: e.id, nome: e.nome });
   };
 
@@ -102,6 +123,7 @@ export default function Exercicios({ exercicios, hojeIso, addEx, upEx, renomearE
     const e: Exercicio = { id: uid(), area, nome: "" };
     concluir();
     addEx(e);
+    mostrarArea(area);
     setEdicao({ id: e.id, nome: "" });
     setBusca("");
   };
@@ -343,15 +365,38 @@ export default function Exercicios({ exercicios, hojeIso, addEx, upEx, renomearE
         const t = tipoDaArea(area.id);
         const corArea = t ? cor(t) : C.soft;
         const { soltos, secoes } = repartirPorSubgrupo(itens);
+        // buscando, tudo o que foi achado aparece; uma área vazia não tem o que abrir
+        const aberta = itens.length > 0 && (buscando || abertas.has(area.id));
+        const rotulo = (
+          <>
+            <i style={{ width: 13, height: 13, borderRadius: 4, background: corArea, flexShrink: 0 }} />
+            <span>{area.rot}</span>
+            {itens.length > 0 && <span style={{ ...est.num, fontSize: 14, fontWeight: 400, color: C.soft }}>{itens.length}</span>}
+          </>
+        );
+        const linha: React.CSSProperties = { display: "flex", alignItems: "center", gap: 9, flex: 1, minWidth: 0, minHeight: 50, textAlign: "left" };
         return (
-          <section key={area.id} style={{ marginBottom: itens.length ? 26 : 10 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 9, minHeight: 44, marginBottom: itens.length ? 8 : 0 }}>
-              <i style={{ width: 13, height: 13, borderRadius: 4, background: corArea, flexShrink: 0 }} />
-              <h2 style={est.titulo}>{area.rot}</h2>
-              {itens.length > 0 && <span style={{ ...est.num, fontSize: 14, fontWeight: 400, color: C.soft }}>{itens.length}</span>}
+          <section key={area.id} style={{ marginBottom: aberta ? 22 : 0, borderBottom: aberta ? undefined : `1px solid ${C.line}` }}>
+            {/* preso ao alto enquanto a área rola: dá para fechá-la do meio de uma lista longa */}
+            <div style={{
+              display: "flex", alignItems: "center", gap: 10, background: C.paper,
+              ...(aberta && { position: "sticky", top: 0, zIndex: 2, marginBottom: 8 }),
+            }}>
+              <h2 style={{ ...est.titulo, flex: 1, minWidth: 0 }}>
+                {itens.length > 0 && !buscando ? (
+                  <button
+                    aria-expanded={aberta}
+                    onClick={(ev) => alternarArea(area.id, ev.currentTarget.closest("section"))}
+                    style={{ ...linha, width: "100%", padding: 0, border: "none", background: "transparent", color: "inherit", font: "inherit" }}
+                  >
+                    {rotulo}
+                    <Icone nome="baixo" tam={20} style={{ marginLeft: "auto", color: C.soft, transform: aberta ? "rotate(180deg)" : undefined }} />
+                  </button>
+                ) : <span style={linha}>{rotulo}</span>}
+              </h2>
               {!buscando && (
                 <button
-                  style={{ ...est.ghost, marginLeft: "auto", padding: "6px 14px 6px 10px", display: "flex", alignItems: "center", gap: 5 }}
+                  style={{ ...est.ghost, padding: "6px 14px 6px 10px", display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}
                   aria-label={`Novo exercício em ${area.rot}`}
                   onClick={() => novo(area.id)}
                 >
@@ -361,9 +406,9 @@ export default function Exercicios({ exercicios, hojeIso, addEx, upEx, renomearE
               )}
             </div>
 
-            {soltos.map((e) => renderItem(e, corArea))}
+            {aberta && soltos.map((e) => renderItem(e, corArea))}
 
-            {secoes.map((s) => (
+            {aberta && secoes.map((s) => (
               <div key={s.chave} style={{ marginTop: 14 }}>
                 <h3 style={{ ...est.eyebrow, fontWeight: 600, margin: "0 0 7px 2px" }}>
                   {s.rot} <span style={{ fontWeight: 400 }}>{s.itens.length}</span>
