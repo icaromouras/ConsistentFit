@@ -309,6 +309,16 @@ test("reconhece o que a pessoa já cadastrou, escrito do jeito dela", () => {
     ["triceps", "Tríceps pulley", "triceps-barra-polia"],
     ["biceps", "Martelo", "rosca-martelo-halteres"],
     ["ombro", "Elevação Lateral", "elevacao-lateral-halteres"],
+    ["peito", "[Medio] Crucifixo na polia na altura do peito", "crossover-media"],
+    ["peito", "Crucifixo na polia", "crossover-media"],
+    ["peito", "Crucifixo na polia de cima para baixo", "crossover-alta"],
+    ["peito", "Crossover na altura dos ombros", "crossover-media"],
+    ["peito", "Crucifixo na polia no banco inclinado", "crucifixo-inclinado-polia"],
+    ["costas", "Puxada alta aberta", "puxada-aberta"],
+    ["costas", "Pullover na polia com corda", "pulldown-corda"],
+    ["biceps", "Bíceps corda", "rosca-martelo-corda"],
+    ["triceps", "Tríceps corda na polia alta", "triceps-corda"],
+    ["inferiores", "Glúteo coice no cabo", "coice-polia"],
   ];
   for (const [area, nome, id] of casos) {
     const d = catalogo([{ id: "meu", area, nome, carga: "20 kg" }]);
@@ -367,4 +377,23 @@ test("o tipo do treino vem dos cabeçalhos e, sem eles, do catálogo", () => {
   assert.deepEqual(tiposDoTreino("CORE\n- Supino", achar), ["c"]);
   assert.deepEqual(tiposDoTreino("- Prancha — 45s\n- Supino 3x10", achar), ["f", "c"]);
   assert.deepEqual(tiposDoTreino("- Gato\n- Outro", achar), []);
+});
+
+test("junta a cópia do app com o exercício da pessoa que só agora é reconhecido", () => {
+  const cheio = catalogo();
+  const meu = ex("[Medio] Crucifixo na polia na altura do peito", { id: "meu", carga: "15 kg" });
+  const com = (extra = {}, e: Exercicio = meu) => ({ ...cheio, exercicios: [e, ...cheio.exercicios], ...extra });
+  const r = comBiblioteca(com());
+  assert.equal(r.exercicios.length, ITENS.length);
+  assert.deepEqual([r.exercicios[0].nome, r.exercicios[0].carga, r.exercicios[0].modelo], [meu.nome, "15 kg", "crossover-media"]);
+  assert.ok(!r.exercicios.some((e) => e.id === "app-crossover-media"));
+  assert.equal(comBiblioteca(r), r);
+  // com foto dela, fica a foto
+  const comFoto = comBiblioteca(com({}, { ...meu, fotos: ["f1"] })).exercicios[0];
+  assert.deepEqual([comFoto.fotos, comFoto.modelo], [["f1"], undefined]);
+  // a cópia que já está num treino, ou que ela mudou, não sai
+  const emUso = com({ salvos: [{ id: "s", cat: "peito" as const, nome: "A", texto: "PEITO\n- [Médio] Crossover na altura do peito — 3x12" }] });
+  assert.equal(comBiblioteca(emUso), emUso);
+  const mudada = { ...cheio, exercicios: [meu, ...cheio.exercicios.map((e) => e.id === "app-crossover-media" ? { ...e, carga: "10 kg" } : e)] };
+  assert.equal(comBiblioteca(mudada), mudada);
 });

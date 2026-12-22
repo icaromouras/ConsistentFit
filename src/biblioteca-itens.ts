@@ -25,25 +25,25 @@ export const ITENS: ItemBiblioteca[] = [
   {
     id: "supino-inclinado-smith", area: "peito", sub: "Superior", prop: 0.911,
     nome: "Supino inclinado no smith",
-    outros: ["supino inclinado smith machine", "supino inclinado na barra guiada"],
+    outros: ["supino inclinado smith machine", "supino inclinado na barra guiada", "supino inclinado 30 no smith", "supino inclinado 45 no smith"],
     obs: "Banco a 30°, com a barra descendo no alto do peito. Escápulas juntas e pés firmes no chão. Desça até quase tocar o peito, com os cotovelos um pouco abaixo da linha dos ombros. Suba sem travar os cotovelos.",
   },
   {
     id: "supino-inclinado-halteres", area: "peito", sub: "Superior", prop: 0.87,
     nome: "Supino inclinado com halteres",
-    outros: ["supino inclinado halter"],
+    outros: ["supino inclinado halter", "supino inclinado 30 com halteres", "supino inclinado 45 com halteres", "supino com halteres no banco inclinado"],
     obs: "Banco a 30°, escápulas juntas e pés firmes no chão. Desça os halteres ao lado do peito, com o antebraço na vertical. Suba até ficarem acima dos ombros, sem bater um no outro.",
   },
   {
     id: "crucifixo-inclinado-halteres", area: "peito", sub: "Superior", prop: 0.86,
     nome: "Crucifixo inclinado com halteres",
-    outros: ["crucifixo inclinado", "voador inclinado com halteres", "fly inclinado com halteres"],
+    outros: ["crucifixo inclinado", "voador inclinado com halteres", "fly inclinado com halteres", "crucifixo com halteres no banco inclinado"],
     obs: "Banco a 30°, palmas viradas uma para a outra. Abra os braços em arco, com o cotovelo levemente dobrado e sempre no mesmo ângulo, até sentir o peito alongar. Volte pelo mesmo arco.",
   },
   {
     id: "crucifixo-inclinado-polia", area: "peito", sub: "Superior", prop: 1.181,
     nome: "Crucifixo inclinado na polia dupla",
-    outros: ["crucifixo inclinado na polia", "crucifixo inclinado no cross over", "fly inclinado na polia"],
+    outros: ["crucifixo inclinado na polia", "crucifixo inclinado no cross over", "fly inclinado na polia", "crucifixo na polia no banco inclinado", "crucifixo na polia dupla no banco inclinado", "crucifixo inclinado na polia baixa"],
     obs: "Banco a 30° no meio das torres e polias embaixo. Abra os braços com o cotovelo levemente dobrado até sentir o peito alongar. Feche em arco até as mãos quase se tocarem acima do peito.",
   },
   {
@@ -55,7 +55,7 @@ export const ITENS: ItemBiblioteca[] = [
   {
     id: "crossover-baixa", area: "peito", sub: "Superior", prop: 1.181,
     nome: "Crossover de baixo para cima",
-    outros: ["crossover polia baixa", "crossover baixo", "cross over polia baixa", "crossover inclinado", "crucifixo em pé na polia baixa"],
+    outros: ["crossover polia baixa", "crossover baixo", "cross over polia baixa", "crossover inclinado", "crucifixo em pé na polia baixa", "crucifixo na polia baixa", "crossover em pé na polia baixa"],
     obs: "Polias embaixo, um passo à frente das torres e um pé adiantado. Braços abertos e cotovelos levemente dobrados. Suba as mãos em arco até se encontrarem na altura do rosto, sem jogar o tronco para trás.",
   },
   {
@@ -79,43 +79,43 @@ export const ITENS: ItemBiblioteca[] = [
   {
     id: "crucifixo-reto-polia", area: "peito", sub: "Médio", prop: 1.181,
     nome: "Crucifixo reto na polia dupla",
-    outros: ["crucifixo na polia", "crucifixo na polia dupla", "crucifixo reto na polia", "crucifixo deitado na polia"],
+    outros: ["crucifixo reto na polia", "crucifixo deitado na polia", "crucifixo na polia no banco reto", "crucifixo reto na polia baixa"],
     obs: "Banco reto no meio das torres e polias embaixo. Abra os braços com o cotovelo levemente dobrado até sentir o peito alongar. Feche em arco até as mãos quase se tocarem acima do peito.",
   },
   {
     id: "crossover-media", area: "peito", sub: "Médio", prop: 1.181,
     nome: "Crossover na altura do peito",
-    outros: ["crossover polia media", "crossover", "cross over", "crucifixo em pé na polia"],
+    outros: ["crossover polia media", "crossover", "cross over", "crucifixo em pé na polia", "crucifixo na polia", "crucifixo na polia dupla", "crucifixo na polia media", "crucifixo em pé na polia media", "crucifixo no crossover", "crucifixo na altura do peito", "crossover na polia", "crossover em pé", "crossover medio"],
     obs: "Polias na altura do peito, um passo à frente das torres e um pé adiantado. Cotovelos levemente dobrados, sempre no mesmo ângulo. Feche os braços até as mãos se encontrarem na frente do peito e volte devagar.",
   },
   {
     id: "supino-polia-em-pe", area: "peito", sub: "Médio", prop: 1.092,
     nome: "Supino em pé na polia dupla",
-    outros: ["supino em pé na polia", "supino em pé no cross over", "chest press na polia"],
+    outros: ["supino em pé na polia", "supino em pé no cross over", "chest press na polia", "supino na polia media", "supino em pé na polia media"],
     obs: "Polias na altura do peito, de costas para as torres e com um pé adiantado. Comece com as mãos ao lado do peito. Empurre para a frente até quase esticar os braços, aproximando as mãos. Tronco firme.",
   },
   {
     id: "crossover-alta", area: "peito", sub: "Inferior", prop: 1.181,
     nome: "Crossover de cima para baixo",
-    outros: ["crossover polia alta", "crossover alto", "cross over polia alta", "crucifixo em pé na polia alta"],
+    outros: ["crossover polia alta", "crossover alto", "cross over polia alta", "crucifixo em pé na polia alta", "crucifixo na polia alta", "crossover em pé na polia alta"],
     obs: "Polias no alto, um passo à frente das torres e o tronco pouco inclinado para a frente. Cotovelos levemente dobrados. Desça as mãos em arco até se encontrarem na frente do quadril. Volte devagar até a linha dos ombros.",
   },
   {
     id: "puxada-aberta", area: "costas", sub: "Dorsal", prop: 0.72,
     nome: "Puxada frontal aberta",
-    outros: ["puxada alta", "puxada frontal", "puxada aberta", "pulley frente", "puxador frente", "pulley costas", "lat pulldown"],
+    outros: ["puxada alta", "puxada frontal", "puxada aberta", "pulley frente", "puxador frente", "pulley costas", "lat pulldown", "puxada na polia alta", "puxada alta aberta", "puxada aberta na polia", "puxada aberta na polia alta", "puxada com pegada aberta", "puxada frontal com pegada aberta", "puxada frontal na polia", "puxada frontal na polia alta"],
     obs: "Coxas presas no apoio e mãos bem mais abertas que os ombros. Incline o tronco só um pouco para trás. Puxe a barra até o alto do peito, levando os cotovelos para baixo. Suba devagar até esticar os braços.",
   },
   {
     id: "puxada-triangulo", area: "costas", sub: "Dorsal", prop: 0.72,
     nome: "Puxada com triângulo",
-    outros: ["puxada fechada", "pulley triangulo", "puxada neutra", "puxada frontal com triangulo"],
+    outros: ["puxada fechada", "pulley triangulo", "puxada neutra", "puxada frontal com triangulo", "puxada com pegada neutra", "puxada alta com triangulo", "puxada com triangulo na polia", "puxada com triangulo na polia alta"],
     obs: "Coxas presas no apoio, palmas viradas uma para a outra. Puxe o triângulo até o alto do peito, com os cotovelos passando perto do corpo. Suba devagar até esticar os braços.",
   },
   {
     id: "puxada-supinada", area: "costas", sub: "Dorsal", prop: 0.72,
     nome: "Puxada supinada",
-    outros: ["puxada invertida", "pulley supinado", "puxada com pegada supinada"],
+    outros: ["puxada invertida", "pulley supinado", "puxada com pegada supinada", "puxada supinada na polia", "puxada supinada na polia alta", "puxada frontal supinada"],
     obs: "Palmas viradas para você, mãos na largura dos ombros. Puxe a barra até o alto do peito, com os cotovelos à frente e perto do corpo. Suba devagar até esticar os braços.",
   },
   {
@@ -127,7 +127,7 @@ export const ITENS: ItemBiblioteca[] = [
   {
     id: "pulldown-corda", area: "costas", sub: "Dorsal", prop: 0.72,
     nome: "Pulldown com corda",
-    outros: ["pulldown", "pullover na polia", "pullover em pé na polia", "pulldown braços estendidos", "pulldown na polia"],
+    outros: ["pulldown", "pullover na polia", "pullover em pé na polia", "pulldown braços estendidos", "pulldown na polia", "pulldown na polia com corda", "pulldown na polia alta", "pulldown na polia alta com corda", "pullover na polia com corda", "pullover na polia alta", "pullover na polia alta com corda", "pullover com corda"],
     obs: "Polia no alto e tronco pouco inclinado para a frente. Braços quase esticados, com o cotovelo sempre no mesmo ângulo. Desça a corda em arco até as coxas. Volte devagar até sentir as costas alongarem.",
   },
   {
@@ -139,7 +139,7 @@ export const ITENS: ItemBiblioteca[] = [
   {
     id: "remada-serrote", area: "costas", sub: "Dorsal", prop: 1.066,
     nome: "Remada serrote com halter",
-    outros: ["serrote", "remada unilateral com halter", "remada serrote"],
+    outros: ["serrote", "remada unilateral com halter", "remada serrote", "remada serrote unilateral", "serrote com halter", "serrote unilateral"],
     obs: "Joelho e mão apoiados no banco, costas retas e quase na horizontal. Comece com o braço esticado. Puxe o halter em direção ao quadril, com o cotovelo perto do corpo e sem girar o tronco. Faça os dois lados.",
   },
   {
@@ -151,7 +151,7 @@ export const ITENS: ItemBiblioteca[] = [
   {
     id: "remada-baixa-triangulo", area: "costas", sub: "Meio das costas", prop: 1.181,
     nome: "Remada baixa com triângulo",
-    outros: ["remada baixa", "remada sentada na polia", "remada baixa na polia"],
+    outros: ["remada baixa", "remada sentada na polia", "remada baixa na polia", "remada baixa na polia com triangulo", "remada baixa sentada", "remada sentada com triangulo", "remada sentada na polia com triangulo", "remada baixa no cabo com triangulo"],
     obs: "Joelhos levemente dobrados e coluna reta. Deixe os braços esticarem sem arredondar as costas. Puxe o triângulo até a barriga, juntando as escápulas. O tronco quase não se mexe.",
   },
   {
@@ -217,7 +217,7 @@ export const ITENS: ItemBiblioteca[] = [
   {
     id: "elevacao-frontal-corda", area: "ombro", sub: "Anterior", prop: 0.989,
     nome: "Elevação frontal na polia com corda",
-    outros: ["elevação frontal na polia", "elevação frontal com corda"],
+    outros: ["elevação frontal na polia", "elevação frontal com corda", "elevação frontal na polia baixa", "elevação frontal na polia baixa com corda"],
     obs: "Polia embaixo, de costas para a torre e com a corda passando entre as pernas. Suba os braços quase esticados até a altura dos ombros. Desça devagar, sem balançar o tronco.",
   },
   {
@@ -235,19 +235,19 @@ export const ITENS: ItemBiblioteca[] = [
   {
     id: "elevacao-lateral-polia", area: "ombro", sub: "Lateral", prop: 0.985,
     nome: "Elevação lateral na polia",
-    outros: ["elevação lateral unilateral na polia", "elevação lateral no cabo", "elevação lateral no cross over"],
+    outros: ["elevação lateral unilateral na polia", "elevação lateral no cabo", "elevação lateral no cross over", "elevação lateral na polia baixa", "elevação lateral unilateral na polia baixa"],
     obs: "Polia embaixo, de lado para a torre. Segure com a mão mais longe dela, com o cabo passando na frente do corpo. Suba o braço para o lado até a altura do ombro e desça devagar. Faça os dois lados.",
   },
   {
     id: "elevacao-lateral-por-tras", area: "ombro", sub: "Lateral", prop: 1.066,
     nome: "Elevação lateral na polia por trás do corpo",
-    outros: ["elevação lateral por trás", "elevação lateral na polia por trás"],
+    outros: ["elevação lateral por trás", "elevação lateral na polia por trás", "elevação lateral na polia baixa por trás", "elevação lateral unilateral na polia por trás"],
     obs: "Polia embaixo, de lado para a torre. Segure com a mão mais longe dela, com o cabo passando por trás do corpo. Suba o braço para o lado até a altura do ombro e desça devagar. Faça os dois lados.",
   },
   {
     id: "face-pull", area: "ombro", sub: "Posterior", prop: 0.915,
     nome: "Face pull na polia",
-    outros: ["face pull", "face pull com corda", "puxada para o rosto"],
+    outros: ["face pull", "face pull com corda", "puxada para o rosto", "face pull na polia alta", "face pull na polia com corda", "face pull na polia alta com corda"],
     obs: "Polia na altura do rosto e braços esticados à frente. Puxe a corda em direção à testa, abrindo os cotovelos na altura dos ombros e separando as mãos. Volte devagar, sem jogar o tronco para trás.",
   },
   {
@@ -259,7 +259,7 @@ export const ITENS: ItemBiblioteca[] = [
   {
     id: "crucifixo-inverso-inclinado", area: "ombro", sub: "Posterior", prop: 1.092,
     nome: "Crucifixo inverso no banco inclinado",
-    outros: ["crucifixo inverso com halteres", "crucifixo invertido com halteres", "voador inverso com halteres"],
+    outros: ["crucifixo inverso com halteres", "crucifixo invertido com halteres", "voador inverso com halteres", "crucifixo inverso inclinado", "crucifixo inverso inclinado com halteres", "crucifixo inverso com halteres no banco inclinado"],
     obs: "Banco a 35° e peito apoiado. Comece com os halteres embaixo dos ombros. Abra os braços para os lados, com o cotovelo levemente dobrado, até a linha das costas. Desça devagar.",
   },
   {
@@ -271,25 +271,25 @@ export const ITENS: ItemBiblioteca[] = [
   {
     id: "rotacao-externa-polia", area: "ombro", sub: "Manguito rotador", prop: 0.92,
     nome: "Rotação externa na polia",
-    outros: [],
+    outros: ["rotação externa de ombro na polia", "rotação externa do ombro"],
     obs: "Polia na altura do cotovelo, no lado oposto ao braço que trabalha. Cotovelo a 90° e colado no corpo. Gire o antebraço para fora, sem descolar o cotovelo. Volte devagar. Pouco peso. Faça os dois lados.",
   },
   {
     id: "rotacao-interna-polia", area: "ombro", sub: "Manguito rotador", prop: 0.966,
     nome: "Rotação interna na polia",
-    outros: [],
+    outros: ["rotação interna de ombro na polia", "rotação interna do ombro"],
     obs: "Polia na altura do cotovelo, no mesmo lado do braço que trabalha. Cotovelo a 90° e colado no corpo. Gire o antebraço para dentro, até a barriga. Volte devagar. Pouco peso. Faça os dois lados.",
   },
   {
     id: "rosca-barra-polia", area: "biceps", sub: "", prop: 0.72,
     nome: "Rosca direta na polia",
-    outros: ["rosca na polia", "rosca na polia baixa", "rosca direta na polia baixa", "rosca com barra na polia"],
+    outros: ["rosca na polia", "rosca na polia baixa", "rosca direta na polia baixa", "rosca com barra na polia", "rosca direta na polia com barra", "rosca direta na polia baixa com barra", "rosca biceps na polia", "biceps na polia", "biceps na polia baixa"],
     obs: "Polia embaixo e palmas para cima, na largura dos ombros. Cotovelos parados ao lado do corpo. Suba a barra até perto dos ombros e desça devagar até quase esticar os braços.",
   },
   {
     id: "rosca-martelo-corda", area: "biceps", sub: "", prop: 0.72,
     nome: "Rosca martelo na polia com corda",
-    outros: ["rosca martelo na polia", "rosca com corda", "rosca corda", "rosca martelo com corda"],
+    outros: ["rosca martelo na polia", "rosca com corda", "rosca corda", "rosca martelo com corda", "rosca martelo na polia baixa", "rosca martelo na polia baixa com corda", "rosca na polia com corda", "rosca na polia baixa com corda", "biceps com corda", "biceps na polia com corda"],
     obs: "Polia embaixo e palmas viradas uma para a outra. Cotovelos parados ao lado do corpo. Suba a corda até perto dos ombros, sem girar os punhos, e desça devagar.",
   },
   {
@@ -301,7 +301,7 @@ export const ITENS: ItemBiblioteca[] = [
   {
     id: "rosca-dupla-polia-alta", area: "biceps", sub: "", prop: 1.181,
     nome: "Rosca na polia alta dupla",
-    outros: ["rosca polia alta", "rosca na polia alta", "rosca crucifixo", "rosca duplo biceps na polia"],
+    outros: ["rosca polia alta", "rosca na polia alta", "rosca crucifixo", "rosca duplo biceps na polia", "rosca na polia dupla alta", "rosca na polia alta em cruz", "biceps na polia alta"],
     obs: "Polias um pouco acima dos ombros, no meio das torres e com as palmas para cima. Braços abertos na altura dos ombros. Dobre só os cotovelos, trazendo as mãos até perto da cabeça. Volte devagar.",
   },
   {
@@ -313,13 +313,13 @@ export const ITENS: ItemBiblioteca[] = [
   {
     id: "rosca-martelo-halteres", area: "biceps", sub: "", prop: 0.72,
     nome: "Rosca martelo com halteres",
-    outros: ["rosca martelo", "martelo"],
+    outros: ["rosca martelo", "martelo", "biceps martelo", "rosca martelo alternada"],
     obs: "Palmas viradas uma para a outra e cotovelos parados ao lado do corpo. Suba os halteres sem girar os punhos e sem balançar o tronco. Desça devagar.",
   },
   {
     id: "rosca-inclinada-halteres", area: "biceps", sub: "", prop: 1.106,
     nome: "Rosca no banco inclinado com halteres",
-    outros: ["rosca inclinada", "rosca inclinada com halteres", "rosca 45", "rosca banco inclinado"],
+    outros: ["rosca inclinada", "rosca inclinada com halteres", "rosca 45", "rosca banco inclinado", "rosca inclinada 45", "rosca alternada no banco inclinado", "rosca com halteres no banco inclinado", "rosca alternada inclinada", "biceps no banco inclinado"],
     obs: "Banco a 50° e costas apoiadas. Deixe os braços caírem na vertical, atrás da linha do corpo, com as palmas para a frente. Suba dobrando só os cotovelos e desça devagar.",
   },
   {
@@ -331,7 +331,7 @@ export const ITENS: ItemBiblioteca[] = [
   {
     id: "rosca-concentrada", area: "biceps", sub: "", prop: 1.034,
     nome: "Rosca concentrada",
-    outros: ["rosca concentrada com halter"],
+    outros: ["rosca concentrada com halter", "biceps concentrado"],
     obs: "Sentado com as pernas abertas, apoie o braço na parte de dentro da coxa. Suba o halter até perto do ombro, sem tirar o braço da coxa. Desça devagar até quase esticar. Faça os dois lados.",
   },
   {
@@ -343,25 +343,25 @@ export const ITENS: ItemBiblioteca[] = [
   {
     id: "triceps-corda", area: "triceps", sub: "", prop: 0.72,
     nome: "Tríceps na polia com corda",
-    outros: ["triceps corda", "triceps com corda", "triceps na corda", "triceps pulley corda", "triceps polia corda"],
+    outros: ["triceps corda", "triceps com corda", "triceps na corda", "triceps pulley corda", "triceps polia corda", "triceps corda na polia alta", "triceps pulley alto com corda"],
     obs: "Polia no alto, tronco pouco inclinado para a frente e cotovelos colados no corpo. Empurre a corda para baixo até esticar os braços, separando as mãos no final. Volte até o antebraço passar um pouco da horizontal.",
   },
   {
     id: "triceps-barra-polia", area: "triceps", sub: "", prop: 0.72,
     nome: "Tríceps na polia com barra",
-    outros: ["triceps pulley", "triceps polia", "triceps na polia", "triceps na barra", "triceps barra na polia", "triceps pushdown"],
+    outros: ["triceps pulley", "triceps polia", "triceps na polia", "triceps na barra", "triceps barra na polia", "triceps pushdown", "triceps na polia alta", "triceps na polia alta com barra", "triceps com barra reta na polia", "triceps com barra v na polia", "triceps pulley com barra", "triceps pulley com barra reta"],
     obs: "Polia no alto, tronco pouco inclinado para a frente e cotovelos colados no corpo. Empurre a barra para baixo até esticar os braços. Volte até o antebraço passar um pouco da horizontal, sem abrir os cotovelos.",
   },
   {
     id: "triceps-unilateral-polia", area: "triceps", sub: "", prop: 0.72,
     nome: "Tríceps unilateral na polia",
-    outros: [],
+    outros: ["triceps unilateral", "triceps unilateral na polia alta"],
     obs: "Polia no alto, um pouco para o lado do braço que trabalha. Cotovelo colado no corpo. Estique o braço para baixo sem mexer o ombro. Volte devagar. Faça os dois lados.",
   },
   {
     id: "triceps-frances-polia", area: "triceps", sub: "", prop: 1.128,
     nome: "Tríceps francês na polia com corda",
-    outros: ["triceps frances na polia", "triceps acima da cabeça na polia", "triceps testa em pé na polia", "triceps na polia acima da cabeça"],
+    outros: ["triceps frances na polia", "triceps acima da cabeça na polia", "triceps testa em pé na polia", "triceps na polia acima da cabeça", "triceps frances com corda", "triceps frances na polia baixa com corda", "triceps frances na polia baixa"],
     obs: "Polia na altura da cabeça, de costas para a torre, um pé adiantado e tronco inclinado para a frente. Cotovelos ao lado da cabeça e parados. Estique os braços para a frente e para cima. Volte até sentir o tríceps alongar.",
   },
   {
@@ -415,13 +415,13 @@ export const ITENS: ItemBiblioteca[] = [
   {
     id: "agachamento-bulgaro-smith", area: "inferiores", sub: "Quadríceps", prop: 0.893,
     nome: "Agachamento búlgaro no smith",
-    outros: ["bulgaro no smith", "agachamento bulgaro smith machine"],
+    outros: ["bulgaro no smith", "agachamento bulgaro smith machine", "agachamento bulgaro no banco no smith"],
     obs: "Peito do pé de trás no banco e pé da frente um passo longo adiante dele. Desça na vertical até a coxa da frente ficar paralela ao chão. Suba empurrando com o pé da frente. Faça os dois lados.",
   },
   {
     id: "agachamento-bulgaro-halteres", area: "inferiores", sub: "Quadríceps", prop: 0.9,
     nome: "Agachamento búlgaro com halteres",
-    outros: ["agachamento bulgaro", "bulgaro", "bulgaro com halteres"],
+    outros: ["agachamento bulgaro", "bulgaro", "bulgaro com halteres", "agachamento bulgaro no banco com halteres", "bulgaro no banco com halteres"],
     obs: "Peito do pé de trás no banco e pé da frente um passo longo adiante dele. Desça até a coxa da frente ficar paralela ao chão, com o tronco pouco inclinado. Suba empurrando com o pé da frente. Faça os dois lados.",
   },
   {
@@ -457,13 +457,13 @@ export const ITENS: ItemBiblioteca[] = [
   {
     id: "coice-polia", area: "inferiores", sub: "Glúteo", prop: 0.725,
     nome: "Coice na polia",
-    outros: ["gluteo na polia", "coice com caneleira na polia"],
+    outros: ["gluteo na polia", "coice com caneleira na polia", "gluteo coice na polia", "coice de gluteo na polia", "gluteo em pé na polia", "coice na polia baixa", "gluteo na polia baixa", "extensão de quadril na polia"],
     obs: "Polia embaixo e tornozeleira no pé. De frente para a torre, segure nela e incline pouco o tronco. Leve a perna para trás, quase esticada, sem arquear a lombar. Volte devagar. Faça os dois lados.",
   },
   {
     id: "abducao-polia", area: "inferiores", sub: "Glúteo", prop: 0.881,
     nome: "Abdução na polia",
-    outros: ["abdução com pé no cabo", "abdução de quadril na polia", "abdução em pé na polia", "abdução no cabo"],
+    outros: ["abdução com pé no cabo", "abdução de quadril na polia", "abdução em pé na polia", "abdução no cabo", "abdução com caneleira na polia", "abdução na polia baixa", "abdução de quadril em pé na polia"],
     obs: "Polia embaixo e tornozeleira no pé mais longe da torre. Tronco parado, perna de apoio levemente flexionada. Abra a perna para o lado sem inclinar o corpo. Volte devagar. Faça os dois lados.",
   },
   {
@@ -493,7 +493,7 @@ export const ITENS: ItemBiblioteca[] = [
   {
     id: "aducao-polia", area: "inferiores", sub: "Adutor", prop: 0.829,
     nome: "Adução na polia",
-    outros: ["adução no cabo", "adução de quadril na polia", "adução em pé na polia", "adutora na polia"],
+    outros: ["adução no cabo", "adução de quadril na polia", "adução em pé na polia", "adutora na polia", "adução com caneleira na polia", "adução na polia baixa", "adução com pé no cabo"],
     obs: "Polia embaixo e tornozeleira no pé mais perto da torre. Comece com a perna aberta para o lado dela. Traga a perna até cruzar na frente da outra, sem girar o quadril. Volte devagar. Faça os dois lados.",
   },
   {
@@ -511,13 +511,13 @@ export const ITENS: ItemBiblioteca[] = [
   {
     id: "abdominal-corda-polia", area: "core", sub: "Abdômen", prop: 0.726,
     nome: "Abdominal na polia com corda",
-    outros: ["abdominal na polia", "abdominal ajoelhado na polia", "abdominal com corda", "crunch na polia", "abdominal no cabo"],
+    outros: ["abdominal na polia", "abdominal ajoelhado na polia", "abdominal com corda", "crunch na polia", "abdominal no cabo", "abdominal na polia alta", "abdominal na polia alta com corda", "abdominal ajoelhado na polia com corda"],
     obs: "Polia no alto, de joelhos e com a corda ao lado da cabeça. Quadril parado. Enrole o tronco, aproximando as costelas do quadril, sem puxar com os braços. Volte devagar.",
   },
   {
     id: "pallof-press", area: "core", sub: "Abdômen", prop: 0.779,
     nome: "Pallof press na polia",
-    outros: ["pallof press", "pallof", "prensa pallof", "anti rotação na polia"],
+    outros: ["pallof press", "pallof", "prensa pallof", "anti rotação na polia", "prensa pallof na polia"],
     obs: "Polia na altura do peito, de lado para a torre. Mãos juntas no peito e joelhos levemente dobrados. Estique os braços para a frente sem deixar o cabo girar o tronco. Segure dois segundos e volte. Faça os dois lados.",
   },
   {

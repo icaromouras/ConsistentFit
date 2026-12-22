@@ -1,5 +1,5 @@
 import { ITENS, type ItemBiblioteca } from "./biblioteca-itens.ts";
-import { normalizar, partirSubgrupo } from "./treino-texto.ts";
+import { nomesDoTreino, normalizar, partirSubgrupo } from "./treino-texto.ts";
 import type { AreaEx, Dados, Exercicio } from "./types";
 
 /**
@@ -23,7 +23,9 @@ const EQUIVALENTES: [RegExp, string][] = [
   [/pull[\s-]*down/g, "pulldown"],
   [/de baixo (?:para|pra) cima/g, "polia baixa"],
   [/de cima (?:para|pra) baixo/g, "polia alta"],
+  [/(?:na )?altura d[oe]s? (?:peito|ombros?)/g, "polia media"],
   [/smith machine|barra guiada/g, "smith"],
+  [/\bfly\b/g, "crucifixo"],
   [/hip[\s-]*thrust|elevacao (?:de|do) quadril/g, "elevacao pelvica"],
   [/(?:levantamento )?terra romeno/g, "stiff"],
   [/step[\s-]*up/g, "subida banco"],
@@ -91,7 +93,40 @@ const mesmoSubgrupo = (a: string, b: string) => chaveSubgrupo(a) === chaveSubgru
 
 /* ---------- a entrega ---------- */
 
-export function comBiblioteca(dados: Dados): Dados {
+/**
+ * Junta o que se repetiu: um exercício da pessoa que não foi reconhecido na
+ * entrega e agora é (a lista de outros nomes cresceu) e a cópia do app para ele.
+ * Fica o da pessoa, com as imagens. A cópia só sai se estiver como o app a
+ * entregou e fora de qualquer treino.
+ */
+function semRepetidos(dados: Dados): Dados {
+  const semGrupo = (n: string) => normalizar(partirSubgrupo(n).nome);
+  const emTreino = new Set([
+    ...[...dados.agendamentos, ...dados.salvos].flatMap((t) => nomesDoTreino(t.texto)),
+    ...Object.values(dados.dias).flatMap((d) => d.feitos ?? []),
+  ].map(semGrupo));
+  const copias = new Map<string, Exercicio>();
+  for (const e of dados.exercicios) {
+    const item = itemDaBiblioteca(e.modelo);
+    if (item && e.id === `app-${item.id}` && !e.carga && !e.fotos?.length && e.obs === item.obs
+      && partirSubgrupo(e.nome).nome === item.nome && !emTreino.has(semGrupo(e.nome))) copias.set(item.id, e);
+  }
+  if (!copias.size) return dados;
+
+  const sobram = new Set<Exercicio>();
+  const exercicios = dados.exercicios.map((e) => {
+    if (e.modelo || e.id.startsWith("app-")) return e;
+    const item = itemEquivalente(e);
+    const copia = item && copias.get(item.id);
+    if (!copia || copia.area !== e.area) return e;
+    sobram.add(copia);
+    return { ...e, obs: e.obs?.trim() ? e.obs : item.obs, modelo: e.fotos?.length ? undefined : item.id };
+  });
+  return sobram.size ? { ...dados, exercicios: exercicios.filter((e) => !sobram.has(e)) } : dados;
+}
+
+export function comBiblioteca(gravados: Dados): Dados {
+  const dados = semRepetidos(gravados);
   const entregues = new Set(dados.biblioteca);
   const novos = ITENS.filter((i) => !entregues.has(i.id));
   if (!novos.length) return dados;

@@ -610,6 +610,11 @@ preencha o texto se estiver vazio e ligue as imagens se ele não tiver foto. Na
 dúvida ("Supino inclinado", sem dizer o aparelho), **não** é igual: imagem errada no
 exercício da pessoa é pior do que um exercício a mais.
 
+**Repetidos que já entraram:** quando a lista de outros nomes cresce, um exercício da
+pessoa pode passar a ser reconhecido depois da entrega. Ao abrir, junte os dois: fica
+o dela, com as imagens, e sai a cópia do app, só se ela estiver intocada (sem peso,
+foto ou texto mudado) e fora de qualquer treino.
+
 **Subgrupos:** use a grafia que a área já tem ("Posteriores", "Medio") antes de criar
 outra.
 
