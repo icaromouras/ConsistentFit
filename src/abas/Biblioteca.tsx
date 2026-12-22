@@ -1,13 +1,15 @@
 import { useState } from "react";
 import type { Cat, DiaInfo, Exercicio, TreinoSalvo } from "../types";
-import { FONTE, fundoTipos } from "../temas";
+import { fundoTipos } from "../temas";
 import { useTema } from "../tema-ctx";
 import { uid } from "../dados";
 import { GRUPOS, ROT_CAT, grupoDe, type Grupo } from "../categorias";
 import { sugerirCategoria } from "../areas";
 import { arrumarTexto } from "../montagem";
 import { ehLinhaCabecalho, nomesDoTreino } from "../treino-texto";
-import { useRascunho } from "../ganchos";
+import { useAcompanhar, useRascunho } from "../ganchos";
+import Icone from "../Icone";
+import Escolha from "./Escolha";
 import ModalTreino from "./ModalTreino";
 import MontarTreino from "./MontarTreino";
 
@@ -44,7 +46,7 @@ interface Props {
 }
 
 export default function Biblioteca({ salvos, exercicios, addSalvo, upSalvo, delSalvo, upEx, addFoto, hojeIso, hoje, setDia }: Props) {
-  const { C, est, cor, tema } = useTema();
+  const { C, est, cor, tema, primario } = useTema();
   const [aberto, setAberto] = useState<string | null>(null);
 
   const salvoAberto = aberto ? salvos.find((s) => s.id === aberto) : undefined;
@@ -56,13 +58,13 @@ export default function Biblioteca({ salvos, exercicios, addSalvo, upSalvo, delS
 
   /**
    * Listra da esquerda. No Combinado ela empilha as três cores de cima para baixo —
-   * o corte diagonal do marcador desapareceria numa faixa de 3px de largura.
+   * o corte diagonal do marcador desapareceria numa faixa de 4px de largura.
    */
   const listra = (g: Grupo): React.CSSProperties => {
-    if (!g.combinado) return { borderLeft: `3px solid ${g.tipo ? cor(g.tipo) : C.soft}` };
+    if (!g.combinado) return { borderLeft: `4px solid ${g.tipo ? cor(g.tipo) : C.soft}` };
     const faixas = `linear-gradient(to bottom, ${cor("f")} 0 33.3%, ${cor("c")} 33.3% 66.6%, ${cor("a")} 66.6% 100%)`;
     return {
-      borderLeft: "3px solid transparent",
+      borderLeft: "4px solid transparent",
       backgroundImage: `linear-gradient(${C.panel}, ${C.panel}), ${faixas}`,
       backgroundOrigin: "border-box",
       backgroundClip: "padding-box, border-box",
@@ -106,6 +108,9 @@ export default function Biblioteca({ salvos, exercicios, addSalvo, upSalvo, delS
     setRascunho(null);
   };
 
+  // o treino abre no lugar em que foi tocado; ao terminar, continua à vista
+  const tocado = useAcompanhar(origem?.id ?? null, (id, antes) => document.getElementById(`treino-${id ?? antes}`));
+
   const podeSalvar = !!nome.trim() && !!texto.trim();
   const salvarNovo = () => {
     if (!podeSalvar) return;
@@ -114,19 +119,12 @@ export default function Biblioteca({ salvos, exercicios, addSalvo, upSalvo, delS
     setRascunho(null);
   };
 
-  const botaoPrimario = (ativo: boolean): React.CSSProperties => ({
-    flex: 1, padding: "11px", borderRadius: tema.raioP, border: "none",
-    background: ativo ? C.ink : C.deep, color: ativo ? C.onDark : C.soft,
-    fontFamily: FONTE.mono, fontSize: 11, letterSpacing: "0.08em",
-    textTransform: "uppercase", cursor: ativo ? "pointer" : "default",
-  });
-
   const sugerida = sugerirCategoria(texto);
   const grupoEmEdicao = origem ? grupoDe(cat) : undefined;
 
   const editor = (
     <div style={{ ...est.card, marginBottom: 20, ...(grupoEmEdicao ? listra(grupoEmEdicao) : {}) }}>
-      <div style={{ ...est.eyebrow, marginBottom: 10 }}>{origem ? "Alterar treino" : "Novo treino"}</div>
+      <h2 style={{ ...est.titulo, marginBottom: 12 }}>{origem ? "Alterar treino" : "Novo treino"}</h2>
 
       <input
         value={nome}
@@ -134,7 +132,8 @@ export default function Biblioteca({ salvos, exercicios, addSalvo, upSalvo, delS
         autoFocus={!origem && !nome}
         onChange={(e) => setNome(e.target.value)}
         placeholder="Nome do treino (ex: Peito 1)"
-        style={{ ...est.input, marginBottom: 8, fontWeight: 600 }}
+        aria-label="Nome do treino"
+        style={{ ...est.input, marginBottom: 10 }}
       />
 
       <MontarTreino
@@ -145,87 +144,72 @@ export default function Biblioteca({ salvos, exercicios, addSalvo, upSalvo, delS
         ignorar={origem?.id}
       />
 
-      <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 12 }}>
-        <span style={{ ...est.eyebrow, fontSize: 10 }}>Guardar em</span>
-        <select
-          value={cat}
-          onChange={(e) => setCat(e.target.value as Cat)}
-          style={{ ...est.input, flex: 1, padding: "8px 10px", cursor: "pointer" }}
-        >
+      <div style={{ marginTop: 14 }}>
+        <Escolha rotulo="Guardar em" value={cat} onChange={(e) => setCat(e.target.value as Cat)}>
           {GRUPOS.flatMap((g) => g.cats).map((c) => (
             <option key={c.id} value={c.id}>{c.rot}</option>
           ))}
-        </select>
+        </Escolha>
       </div>
 
       {sugerida && sugerida !== cat && (
-        <button
-          onClick={() => setCat(sugerida)}
-          style={{ ...est.ghost, width: "100%", marginTop: 6, padding: "7px 8px", fontSize: 9.5, borderStyle: "dashed" }}
-        >
-          pelo conteúdo, seria {ROT_CAT[sugerida]} — mover
+        <button onClick={() => setCat(sugerida)} style={{ ...est.ghost, width: "100%", marginTop: 8, border: `1px dashed ${C.borda}`, fontWeight: 400 }}>
+          Pelo conteúdo, seria <strong>{ROT_CAT[sugerida]}</strong>. Mover?
         </button>
       )}
 
-      {origem ? (
-        // já está gravado a cada toque: aqui só se fecha, abre inteiro ou exclui
-        <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-          <button style={botaoPrimario(true)} onClick={concluirEdicao}>Pronto</button>
-          <button style={{ ...est.ghost, color: C.ink, borderColor: C.ink }} onClick={() => setAberto(origem.id)}>
-            abrir
-          </button>
-          <button
-            style={{ ...est.ghost, color: C.aero, borderColor: C.aero }}
-            onClick={() => { if (confirm(`Excluir "${nome.trim() || "Sem nome"}"?`)) { delSalvo(origem.id); setAlvo(null); } }}
-          >
-            excluir
-          </button>
-        </div>
-      ) : (
-        <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-          <button style={botaoPrimario(podeSalvar)} onClick={salvarNovo} disabled={!podeSalvar}>
-            Salvar treino
-          </button>
-          <button style={est.ghost} onClick={cancelarNovo}>cancelar</button>
-        </div>
-      )}
+      {/* preso ao pé da tela enquanto se monta: a lista de exercícios é comprida */}
+      <div className="acoes" style={{ background: C.panel, borderTop: `1px solid ${C.line}` }}>
+        {origem ? (
+          // já está gravado a cada toque: aqui só se fecha, abre inteiro ou exclui
+          <>
+            <button style={{ ...primario(), flex: 1 }} onClick={concluirEdicao}>Pronto</button>
+            <button style={{ ...est.ghost, minHeight: 48 }} onClick={() => setAberto(origem.id)}>Abrir</button>
+            <button
+              style={{ ...est.ghost, minHeight: 48, color: C.perigo }}
+              onClick={() => { if (confirm(`Excluir "${nome.trim() || "Sem nome"}"?`)) { delSalvo(origem.id); setAlvo(null); } }}
+            >
+              Excluir
+            </button>
+          </>
+        ) : (
+          <>
+            <button style={{ ...primario(podeSalvar), flex: 1 }} onClick={salvarNovo} disabled={!podeSalvar}>
+              Salvar treino
+            </button>
+            <button style={{ ...est.ghost, minHeight: 48 }} onClick={cancelarNovo}>Cancelar</button>
+          </>
+        )}
+      </div>
     </div>
   );
 
   return (
     <>
-      <p style={{ ...est.eyebrow, marginBottom: 12 }}>
-        Seus treinos guardados — use-os para montar o treino do dia
-      </p>
-
       {!editorAberto && (
         <button
           onClick={abrirNovo}
-          style={{
-            width: "100%", marginBottom: 16, padding: "12px", borderRadius: tema.raioP,
-            border: "none", background: C.ink, color: C.onDark, cursor: "pointer",
-            fontFamily: FONTE.mono, fontSize: 12, letterSpacing: "0.08em", textTransform: "uppercase",
-          }}
+          style={{ ...primario(), width: "100%", marginBottom: 20, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}
         >
-          + Novo treino
+          <Icone nome="mais" tam={20} />
+          Novo treino
         </button>
       )}
 
       {msg && !editorAberto && (
-        <p role="status" style={{ ...est.eyebrow, fontSize: 10, lineHeight: 1.5, color: C.forca, margin: "0 0 16px" }}>
-          {msg}
+        <p role="status" style={{ ...est.dica, color: C.ink, display: "flex", gap: 6, margin: "-6px 2px 18px" }}>
+          <Icone nome="feito" tam={20} />
+          <span>{msg}</span>
         </p>
       )}
 
       {editorAberto && !origem && editor}
 
       {salvos.length === 0 && !editorAberto && (
-        <div style={{ ...est.card, padding: 14 }}>
-          <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: C.soft }}>
-            Nada guardado ainda. Um treino salvo pode ser um bloco pequeno (só bíceps, só core)
-            ou um treino inteiro — depois é só juntar os blocos para montar o treino do dia.
-          </p>
-        </div>
+        <p style={{ ...est.card, ...est.dica, fontSize: 15 }}>
+          Nada guardado ainda. Um treino salvo pode ser um bloco pequeno (só bíceps, só core) ou um treino inteiro.
+          Depois é só juntar os blocos para montar o treino do dia.
+        </p>
       )}
 
       {/* só os grupos que têm treino aparecem: a lista mostra o que existe, não o que poderia existir */}
@@ -233,39 +217,40 @@ export default function Biblioteca({ salvos, exercicios, addSalvo, upSalvo, delS
         const doGrupo = salvos.filter((s) => g.cats.some((c) => c.id === s.cat));
         if (doGrupo.length === 0) return null;
         return (
-          <div key={g.rot} style={{ marginBottom: 20 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-              <i style={{ width: 12, height: 12, borderRadius: 3, background: corGrupo(g), display: "inline-block" }} />
-              <span style={{ fontSize: 16, fontWeight: 700, letterSpacing: "-0.01em" }}>{g.rot}</span>
+          <section key={g.rot} style={{ marginBottom: 26 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 9, marginBottom: 10 }}>
+              <i style={{ width: 13, height: 13, borderRadius: 4, background: corGrupo(g), flexShrink: 0 }} />
+              <h2 style={est.titulo}>{g.rot}</h2>
             </div>
 
             {g.cats.map((c) => {
               const itens = salvos.filter((s) => s.cat === c.id);
               if (itens.length === 0) return null;
               return (
-                <div key={c.id} style={{ marginBottom: 10, paddingLeft: g.cats.length > 1 ? 20 : 0 }}>
+                <div key={c.id} style={{ marginBottom: 14 }}>
                   {g.cats.length > 1 && (
-                    <div style={{ ...est.eyebrow, fontSize: 10, marginBottom: 6 }}>{c.rot}</div>
+                    <h3 style={{ ...est.eyebrow, fontWeight: 600, margin: "0 0 7px 2px" }}>{c.rot}</h3>
                   )}
 
                   {itens.map((s) =>
                     alvo === s.id ? (
-                      <div key={s.id}>{editor}</div>
+                      <div key={s.id} id={`treino-${s.id}`} className="trazer">{editor}</div>
                     ) : (
                       <button
                         key={s.id}
-                        onClick={() => abrirEdicao(s)}
+                        id={`treino-${s.id}`}
+                        className="trazer"
+                        onClick={(e) => { tocado(e.currentTarget); abrirEdicao(s); }}
                         style={{
-                          display: "block", width: "100%", textAlign: "left", marginBottom: 6,
-                          background: C.panel, border: `1px solid ${C.line}`,
-                          borderRadius: tema.raioP, padding: "11px 12px", cursor: "pointer",
-                          fontFamily: FONTE.sans, fontSize: 14, color: C.ink,
+                          display: "block", width: "100%", minHeight: 54, textAlign: "left", marginBottom: 6,
+                          background: C.panel, border: `1px solid ${C.line}`, borderRadius: tema.raioP,
+                          padding: "8px 12px", color: C.ink, fontSize: 16, lineHeight: 1.35,
                           ...listra(g),
                         }}
                       >
-                        <span style={{ fontWeight: 600 }}>{s.nome.trim() || "Sem nome"}</span>
+                        <span style={{ display: "block", fontWeight: 600, overflowWrap: "anywhere" }}>{s.nome.trim() || "Sem nome"}</span>
                         {resumoTreino(s.texto) && (
-                          <span style={{ display: "block", color: C.soft, fontSize: 12, marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                          <span style={{ ...est.dica, display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                             {resumoTreino(s.texto)}
                           </span>
                         )}
@@ -275,7 +260,7 @@ export default function Biblioteca({ salvos, exercicios, addSalvo, upSalvo, delS
                 </div>
               );
             })}
-          </div>
+          </section>
         );
       })}
 
@@ -283,8 +268,8 @@ export default function Biblioteca({ salvos, exercicios, addSalvo, upSalvo, delS
         <ModalTreino
           titulo={salvoAberto.nome.trim() || "Sem nome"}
           subtitulo={
-            <span style={{ ...est.eyebrow, fontSize: 10, display: "inline-flex", alignItems: "center", gap: 5 }}>
-              <i style={{ width: 8, height: 8, borderRadius: 2, background: corGrupo(grupoDe(salvoAberto.cat)), display: "inline-block" }} />
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <i style={{ width: 10, height: 10, borderRadius: 3, background: corGrupo(grupoDe(salvoAberto.cat)) }} />
               {grupoDe(salvoAberto.cat).rot}
               {rotuloCat(salvoAberto.cat) !== grupoDe(salvoAberto.cat).rot && ` · ${rotuloCat(salvoAberto.cat)}`}
             </span>

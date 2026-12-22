@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Exercicio } from "../types";
-import { FONTE } from "../temas";
 import { useTema } from "../tema-ctx";
 import { MAX_FOTOS, prepararFoto, ErroFoto } from "../fotos";
 import { apagarFotos } from "../fotos-db";
 import { partirSubgrupo } from "../treino-texto";
+import Icone from "../Icone";
 import FotoImg from "./FotoImg";
 
 interface Props {
@@ -18,16 +18,28 @@ interface Props {
   rotulo?: boolean;
 }
 
+/** Quanto a foto cresce ao tocar nela: o bastante para ler o texto miúdo de uma ilustração. */
+const AMPLIACAO = 2.5;
+
 /**
  * Visor em tela cheia de uma foto. Fica acima de tudo, inclusive do modal de
- * treino, e fecha ao tocar em qualquer lugar.
+ * treino. Tocar na foto amplia aquele ponto (e arrasta-se para ver o resto);
+ * tocar de novo volta. Fora dela, ou em "Fechar", fecha.
  */
 function Visor({
   fotos, inicial, nome, aoFechar,
 }: { fotos: string[]; inicial: number; nome: string; aoFechar: () => void }) {
-  const { est } = useTema();
+  const { est, tema } = useTema();
   const [i, setI] = useState(inicial);
   const atual = Math.min(i, fotos.length - 1);
+  const caixaRef = useRef<HTMLDivElement>(null);
+  /** largura da foto ampliada e o ponto tocado (0 a 1), que fica no meio da tela */
+  const [zoom, setZoom] = useState<{ largura: number; x: number; y: number } | null>(null);
+
+  const ir = (passo: number) => {
+    setZoom(null);
+    setI(Math.max(0, Math.min(fotos.length - 1, atual + passo)));
+  };
 
   useEffect(() => {
     const aoTeclar = (e: KeyboardEvent) => {
@@ -37,63 +49,76 @@ function Visor({
         e.stopPropagation();
         aoFechar();
       }
-      if (e.key === "ArrowRight") setI((v) => Math.min(fotos.length - 1, v + 1));
-      if (e.key === "ArrowLeft") setI((v) => Math.max(0, v - 1));
+      if (e.key === "ArrowRight") ir(1);
+      if (e.key === "ArrowLeft") ir(-1);
     };
     document.addEventListener("keydown", aoTeclar, true);
     return () => document.removeEventListener("keydown", aoTeclar, true);
-  }, [aoFechar, fotos.length]);
+  });
 
-  const seta = (rot: string, aoTocar: () => void, ligado: boolean) => (
+  useLayoutEffect(() => {
+    const c = caixaRef.current;
+    if (c && zoom) c.scrollTo(zoom.x * c.scrollWidth - c.clientWidth / 2, zoom.y * c.scrollHeight - c.clientHeight / 2);
+  }, [zoom]);
+
+  const tocarNaFoto = (e: React.MouseEvent) => {
+    if (!(e.target instanceof HTMLImageElement)) return;
+    e.stopPropagation();
+    if (zoom) return setZoom(null);
+    const r = e.target.getBoundingClientRect();
+    setZoom({ largura: r.width * AMPLIACAO, x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height });
+  };
+
+  const sobreFoto: React.CSSProperties = { color: "#fff", border: "1px solid rgba(255,255,255,0.5)", background: "none" };
+  const seta = (icone: "esquerda" | "direita", passo: number, ligado: boolean) => (
     <button
-      onClick={(e) => { e.stopPropagation(); aoTocar(); }}
-      aria-label={rot === "‹" ? "Foto anterior" : "Próxima foto"}
-      style={{
-        width: 42, height: 42, borderRadius: 21, flexShrink: 0,
-        border: "1px solid rgba(255,255,255,0.3)", background: "rgba(0,0,0,0.35)",
-        color: "#fff", fontSize: 20, lineHeight: 1, cursor: "pointer",
-        opacity: ligado ? 1 : 0.25,
-      }}
+      onClick={(e) => { e.stopPropagation(); ir(passo); }}
+      aria-label={passo < 0 ? "Foto anterior" : "Próxima foto"}
+      style={{ ...est.nav, ...sobreFoto, width: 48, height: 48, borderRadius: 24, opacity: ligado ? 1 : 0.35 }}
       disabled={!ligado}
     >
-      {rot}
+      <Icone nome={icone} />
     </button>
   );
 
   return (
     <div
       role="dialog"
+      aria-modal="true"
       aria-label={`Foto de ${nome}`}
       onClick={aoFechar}
-      style={{
-        position: "fixed", inset: 0, zIndex: 80, background: "rgba(0,0,0,0.92)",
-        display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
-        gap: 14, padding: "max(16px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom))",
-      }}
+      style={{ position: "fixed", inset: 0, zIndex: 80, background: "#000", color: "#fff", display: "flex", flexDirection: "column" }}
     >
-      <FotoImg
-        foto={fotos[atual]}
-        alt={`Execução de ${nome}`}
-        style={{ maxWidth: "100%", minHeight: 0, flex: 1, objectFit: "contain", borderRadius: 6 }}
-      />
-      <div style={{ display: "flex", alignItems: "center", gap: 14, flexShrink: 0 }}>
-        {fotos.length > 1 && seta("‹", () => setI(atual - 1), atual > 0)}
-        <button
-          onClick={aoFechar}
-          style={{
-            ...est.ghost, padding: "11px 22px", color: "#fff",
-            borderColor: "rgba(255,255,255,0.35)", background: "rgba(0,0,0,0.35)",
-          }}
-        >
-          fechar
-        </button>
-        {fotos.length > 1 && seta("›", () => setI(atual + 1), atual < fotos.length - 1)}
+      <div
+        ref={caixaRef}
+        onClick={tocarNaFoto}
+        style={{
+          position: "relative", flex: 1, minHeight: 0, marginTop: "env(safe-area-inset-top)",
+          overflow: "auto", overscrollBehavior: "contain", display: "grid",
+        }}
+      >
+        <FotoImg
+          foto={fotos[atual]}
+          alt={`Execução de ${nome}`}
+          style={zoom
+            ? { width: zoom.largura, height: "auto", margin: "auto", cursor: "zoom-out" }
+            // sem o fundo claro que as miniaturas têm enquanto carregam: aqui ele piscaria na tela preta
+            : { position: "absolute", inset: 0, margin: "auto", maxWidth: "100%", maxHeight: "100%", cursor: "zoom-in", background: "none", color: "#fff" }}
+        />
       </div>
-      {fotos.length > 1 && (
-        <span style={{ ...est.num, fontSize: 11, color: "rgba(255,255,255,0.65)", flexShrink: 0 }}>
-          {atual + 1}/{fotos.length}
-        </span>
-      )}
+      <div style={{ flexShrink: 0, padding: "10px 16px max(16px, env(safe-area-inset-bottom))", textAlign: "center" }}>
+        <p style={{ ...est.dica, color: "rgba(255,255,255,0.8)", marginBottom: 10 }}>
+          {fotos.length > 1 && `Foto ${atual + 1} de ${fotos.length}. `}
+          {zoom ? "Arraste para ver o resto; toque para voltar." : "Toque na foto para ampliar."}
+        </p>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 14 }}>
+          {fotos.length > 1 && seta("esquerda", -1, atual > 0)}
+          <button onClick={aoFechar} style={{ ...est.ghost, ...sobreFoto, minHeight: 48, padding: "8px 28px", borderRadius: tema.raioP }}>
+            Fechar
+          </button>
+          {fotos.length > 1 && seta("direita", 1, atual < fotos.length - 1)}
+        </div>
+      </div>
     </div>
   );
 }
@@ -103,7 +128,7 @@ function Visor({
  * tela cheia. É a mesma peça no cadastro (Treinos → Exercícios) e na ficha de
  * execução do treino, para as duas telas não divergirem.
  */
-export default function FotosExercicio({ ex, addFoto, upEx, lado = 64, rotulo }: Props) {
+export default function FotosExercicio({ ex, addFoto, upEx, lado = 68, rotulo }: Props) {
   const { C, est, tema } = useTema();
   const entradaRef = useRef<HTMLInputElement>(null);
   const [processando, setProcessando] = useState(false);
@@ -156,39 +181,33 @@ export default function FotosExercicio({ ex, addFoto, upEx, lado = 64, rotulo }:
     setErro(null);
   };
 
+  const quadro: React.CSSProperties = { width: lado, height: lado, padding: 0, borderRadius: Math.max(4, tema.raioP - 2) };
+
   return (
     <div>
-      {rotulo && <div style={{ ...est.eyebrow, fontSize: 9, marginBottom: 5 }}>Fotos da execução</div>}
+      {rotulo && <div style={{ ...est.dica, marginBottom: 8 }}>Fotos da execução</div>}
 
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+      {/* o espaço entre as fotos é o que o × de cada uma precisa para o dedo */}
+      <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center" }}>
         {fotos.map((f, i) => (
-          <span key={i} style={{ position: "relative", display: "inline-block", flexShrink: 0 }}>
+          <span key={i} style={{ position: "relative", flexShrink: 0 }}>
             <button
               onClick={() => setAberta(i)}
               aria-label={`Ver foto ${i + 1} de ${visivel}`}
-              style={{
-                width: lado, height: lado, padding: 0, cursor: "pointer", display: "block",
-                borderRadius: Math.max(4, tema.raioP - 2), overflow: "hidden",
-                border: `1px solid ${C.line}`, background: C.deep,
-              }}
+              style={{ ...quadro, display: "block", overflow: "hidden", border: `1px solid ${C.line}`, background: C.deep }}
             >
-              <FotoImg
-                foto={f}
-                mini
-                style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-              />
+              <FotoImg foto={f} mini style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
             </button>
             <button
+              className="toque"
               onClick={() => remover(i)}
               aria-label={`Apagar foto ${i + 1} de ${visivel}`}
               style={{
-                position: "absolute", top: -6, right: -6,
-                width: 22, height: 22, borderRadius: 11, padding: 0, cursor: "pointer",
-                border: `1px solid ${C.line}`, background: C.panel, color: C.soft,
-                fontSize: 13, lineHeight: 1, display: "flex", alignItems: "center", justifyContent: "center",
-              }}
+                "--folga": "-9px", position: "absolute", top: -9, right: -9, width: 26, height: 26, borderRadius: 13, padding: 0,
+                border: `1px solid ${C.borda}`, background: C.panel, color: C.ink, display: "grid", placeItems: "center",
+              } as React.CSSProperties}
             >
-              ×
+              <Icone nome="x" tam={15} traco={2.5} />
             </button>
           </span>
         ))}
@@ -199,21 +218,12 @@ export default function FotosExercicio({ ex, addFoto, upEx, lado = 64, rotulo }:
             disabled={processando}
             aria-label={`Adicionar foto da execução de ${visivel}`}
             style={{
-              width: lado, height: lado, flexShrink: 0, cursor: processando ? "default" : "pointer",
-              borderRadius: Math.max(4, tema.raioP - 2),
-              border: `1px dashed ${C.line}`, background: "transparent", color: C.soft,
-              display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2,
-              fontFamily: FONTE.mono, fontSize: 9, letterSpacing: "0.06em", textTransform: "uppercase",
+              ...quadro, flexShrink: 0, border: `1px dashed ${C.borda}`, background: "transparent", color: C.ink,
+              display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3,
+              fontSize: 13, fontWeight: 600, lineHeight: 1.2,
             }}
           >
-            {processando ? (
-              <span style={{ fontSize: 11 }}>…</span>
-            ) : (
-              <>
-                <span aria-hidden style={{ fontSize: 17, lineHeight: 1 }}>＋</span>
-                foto
-              </>
-            )}
+            {processando ? "Abrindo…" : <><Icone nome="camera" />Foto</>}
           </button>
         )}
 
@@ -228,7 +238,7 @@ export default function FotosExercicio({ ex, addFoto, upEx, lado = 64, rotulo }:
       </div>
 
       {erro && (
-        <p role="alert" style={{ margin: "7px 0 0", fontSize: 12, lineHeight: 1.5, color: C.aero }}>
+        <p role="alert" style={{ ...est.dica, marginTop: 10, color: C.perigo }}>
           {erro}
         </p>
       )}

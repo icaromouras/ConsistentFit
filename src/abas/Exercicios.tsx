@@ -1,13 +1,14 @@
 import { useState } from "react";
 import type { AreaEx, Exercicio } from "../types";
-import { FONTE, diaMes } from "../temas";
+import { diaMes } from "../temas";
 import { useTema } from "../tema-ctx";
 import { AREAS, repartirPorSubgrupo, tipoDaArea } from "../areas";
 import { exercicioVazio, nomeOuSemNome, uid } from "../dados";
 import {
   acharTrecho, chaveNome, emOrdem, normalizar, partirSubgrupo, partirSubgrupoEmEdicao, semNome,
 } from "../treino-texto";
-import { useAoSair } from "../ganchos";
+import { useAcompanhar, useAoSair } from "../ganchos";
+import Icone from "../Icone";
 import AreaTexto from "./AreaTexto";
 import FotosExercicio from "./FotosExercicio";
 import FotoImg from "./FotoImg";
@@ -26,7 +27,7 @@ interface Props {
 const comGrupo = (grupo: string | null, nome: string) => (grupo ? `[${grupo}] ${nome}` : nome);
 
 export default function Exercicios({ exercicios, hojeIso, addEx, upEx, renomearEx, delEx, addFoto }: Props) {
-  const { C, est, cor, tema } = useTema();
+  const { C, est, cor, tema, primario, pilula } = useTema();
   const [busca, setBusca] = useState("");
 
   /* O nome em edição fica à parte e só vai para o catálogo ao terminar: assim o
@@ -35,6 +36,9 @@ export default function Exercicios({ exercicios, hojeIso, addEx, upEx, renomearE
   const [edicao, setEdicao] = useState<{ id: string; nome: string } | null>(null);
   /** o campo "novo subgrupo" aberto; `antes` é o subgrupo a que o × volta */
   const [subgrupoNovo, setSubgrupoNovo] = useState<{ valor: string; antes: string | null } | null>(null);
+
+  // o cartão abre no lugar do exercício tocado; ao terminar, o exercício continua à vista
+  const tocado = useAcompanhar(edicao?.id ?? null, (id, antes) => document.getElementById(`ex-${id ?? antes}`));
 
   const mudarNome = (nome: string) => setEdicao((e) => e && { ...e, nome });
 
@@ -109,7 +113,7 @@ export default function Exercicios({ exercicios, hojeIso, addEx, upEx, renomearE
     return (
       <>
         {nome.slice(0, t[0])}
-        <span style={{ background: corArea + "33", borderRadius: 3, padding: "1px 1px" }}>{nome.slice(t[0], t[1])}</span>
+        <span style={{ background: corArea + "33", borderRadius: 3, padding: 1 }}>{nome.slice(t[0], t[1])}</span>
         {nome.slice(t[1])}
       </>
     );
@@ -132,36 +136,29 @@ export default function Exercicios({ exercicios, hojeIso, addEx, upEx, renomearE
       ? [...existentes, atual].sort(emOrdem)
       : existentes;
 
-    const botao = (rot: string, ligado: boolean, aoTocar: () => void, chave: string) => (
-      <button
-        key={chave}
-        aria-pressed={ligado}
-        onClick={aoTocar}
-        style={{
-          padding: "5px 10px", borderRadius: Math.max(3, tema.raioP - 2),
-          border: `1px solid ${ligado ? corArea : C.line}`,
-          background: ligado ? corArea + "26" : "transparent",
-          color: ligado ? C.ink : C.soft, fontWeight: ligado ? 600 : 400,
-          fontFamily: FONTE.sans, fontSize: 12, cursor: "pointer",
-        }}
-      >
-        {rot}
-      </button>
-    );
-
     return (
-      <div style={{ marginBottom: 8 }}>
-        <div style={{ ...est.eyebrow, fontSize: 9, marginBottom: 5 }}>Subgrupo</div>
+      <div role="group" aria-label="Subgrupo" style={{ marginBottom: 14 }}>
+        <div style={{ ...est.dica, marginBottom: 6 }}>Subgrupo</div>
         {subgrupoNovo === null ? (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
-            {lista.map((g) =>
-              botao(g, !!atual && normalizar(g) === normalizar(atual), () =>
-                trocarSubgrupo(!!atual && normalizar(g) === normalizar(atual) ? null : g), g)
-            )}
-            {botao("+ novo", false, () => setSubgrupoNovo({ valor: "", antes: atual }), "+novo")}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {lista.map((g) => {
+              const ligado = !!atual && normalizar(g) === normalizar(atual);
+              return (
+                <button key={g} aria-pressed={ligado} onClick={() => trocarSubgrupo(ligado ? null : g)} style={pilula(ligado, corArea)}>
+                  {g}
+                </button>
+              );
+            })}
+            <button
+              aria-label="+ novo"
+              onClick={() => setSubgrupoNovo({ valor: "", antes: atual })}
+              style={{ ...pilula(false), border: `1px dashed ${C.borda}` }}
+            >
+              <Icone nome="mais" tam={16} />novo
+            </button>
           </div>
         ) : (
-          <div style={{ display: "flex", gap: 6 }}>
+          <div style={{ display: "flex", gap: 8 }}>
             <input
               value={subgrupoNovo.valor}
               autoFocus
@@ -175,19 +172,15 @@ export default function Exercicios({ exercicios, hojeIso, addEx, upEx, renomearE
                 if (ev.key === "Enter") setSubgrupoNovo(null);
                 if (ev.key === "Escape") desistirDoSubgrupo();
               }}
-              placeholder="Novo subgrupo (ex: Glúteo)"
+              placeholder="Ex: Glúteo"
               aria-label="Nome do novo subgrupo"
-              style={{ ...est.input, padding: "7px 10px", fontSize: 13 }}
+              style={{ ...est.input, flex: 1, minWidth: 0 }}
             />
-            <button
-              style={{ ...est.ghost, padding: "7px 11px", color: C.ink, borderColor: C.ink, opacity: subgrupoNovo.valor.trim() ? 1 : 0.45 }}
-              disabled={!subgrupoNovo.valor.trim()}
-              onClick={() => setSubgrupoNovo(null)}
-            >
+            <button style={primario(!!subgrupoNovo.valor.trim())} disabled={!subgrupoNovo.valor.trim()} onClick={() => setSubgrupoNovo(null)}>
               ok
             </button>
-            <button style={{ ...est.ghost, padding: "7px 10px" }} aria-label="Desistir do novo subgrupo" onClick={desistirDoSubgrupo}>
-              ×
+            <button style={{ ...est.nav, height: 48, flexShrink: 0 }} aria-label="Desistir do novo subgrupo" onClick={desistirDoSubgrupo}>
+              <Icone nome="x" tam={20} />
             </button>
           </div>
         )}
@@ -198,29 +191,37 @@ export default function Exercicios({ exercicios, hojeIso, addEx, upEx, renomearE
   /** O exercício na lista: cartão de edição quando aberto, botão quando não. */
   const renderItem = (e: Exercicio, corArea: string) =>
     edicao?.id === e.id ? (
-      <div key={e.id} style={{ ...est.card, padding: 12, marginBottom: 6, borderLeft: `3px solid ${corArea}` }}>
+      <div key={e.id} id={`ex-${e.id}`} className="trazer" style={{ ...est.card, padding: 14, marginBottom: 8, borderLeft: `4px solid ${corArea}` }}>
         {seletorSubgrupo(e, edicao.nome, corArea)}
-        <input
-          value={partirSubgrupoEmEdicao(edicao.nome).resto}
-          // só num exercício novo: ao tocar num que já existe, o teclado cobriria o que se quer ver
-          autoFocus={semNome(e.nome)}
-          onChange={(ev) => {
-            // o colchete é do seletor acima; aqui digita-se só o nome. Digitar
-            // "[Novo] " à mão continua valendo: vira subgrupo e sobe para lá.
-            const valor = ev.target.value.trimStart();
-            mudarNome(valor.startsWith("[") ? valor : comGrupo(partirSubgrupoEmEdicao(edicao.nome).grupo, valor));
-          }}
-          placeholder="Nome do exercício (ex: agachamento livre)"
-          style={{ ...est.input, marginBottom: 8, fontWeight: 600 }}
-        />
-        <AreaTexto
-          value={e.obs || ""}
-          onChange={(obs) => upEx(e.id, { obs })}
-          placeholder="Observação de execução (opcional)"
-          aria-label="Observação de execução"
-          style={{ ...est.input, marginBottom: 8, fontSize: 13 }}
-        />
-        <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>
+        <label style={{ display: "block", marginBottom: 14 }}>
+          <span style={{ ...est.dica, display: "block", marginBottom: 6 }}>Nome</span>
+          <input
+            value={partirSubgrupoEmEdicao(edicao.nome).resto}
+            // só num exercício novo: ao tocar num que já existe, o teclado cobriria o que se quer ver
+            autoFocus={semNome(e.nome)}
+            onChange={(ev) => {
+              // o colchete é do seletor acima; aqui digita-se só o nome. Digitar
+              // "[Novo] " à mão continua valendo: vira subgrupo e sobe para lá.
+              const valor = ev.target.value.trimStart();
+              mudarNome(valor.startsWith("[") ? valor : comGrupo(partirSubgrupoEmEdicao(edicao.nome).grupo, valor));
+            }}
+            placeholder="Ex: agachamento livre"
+            style={est.input}
+          />
+        </label>
+        <label style={{ display: "block", marginBottom: 14 }}>
+          <span style={{ ...est.dica, display: "block", marginBottom: 6 }}>Como executar</span>
+          <AreaTexto
+            value={e.obs || ""}
+            onChange={(obs) => upEx(e.id, { obs })}
+            placeholder="Postura, ritmo, ajuste do aparelho"
+            style={est.input}
+          />
+        </label>
+        <label style={{ display: "block", marginBottom: 14 }}>
+          <span style={{ ...est.dica, display: "block", marginBottom: 6 }}>
+            Peso da última vez{(e.carga || "").trim() && e.cargaEm && ` (anotado em ${diaMes(e.cargaEm)})`}
+          </span>
           <input
             value={e.carga || ""}
             onChange={(ev) => {
@@ -228,26 +229,17 @@ export default function Exercicios({ exercicios, hojeIso, addEx, upEx, renomearE
               // a data acompanha a carga: sem carga, não há "última vez"
               upEx(e.id, { carga, cargaEm: carga.trim() ? hojeIso : undefined });
             }}
-            placeholder="Peso / carga (ex: 20 kg, placa 5)"
-            aria-label="Peso ou carga do exercício"
-            style={{ ...est.input, fontSize: 13 }}
+            placeholder="Ex: 20 kg, placa 5"
+            style={est.input}
           />
-          {(e.carga || "").trim() && e.cargaEm && (
-            <span style={{ ...est.num, fontSize: 10, color: C.soft, flexShrink: 0 }}>{diaMes(e.cargaEm)}</span>
-          )}
-        </div>
-        <div style={{ marginBottom: 10 }}>
+        </label>
+        <div style={{ marginBottom: 16 }}>
           <FotosExercicio ex={{ ...e, nome: edicao.nome }} addFoto={addFoto} upEx={upEx} rotulo />
         </div>
         <div style={{ display: "flex", gap: 8 }}>
+          <button style={{ ...primario(), flex: 1 }} onClick={concluir}>Pronto</button>
           <button
-            style={{ flex: 1, padding: "9px", borderRadius: tema.raioP - 1, border: "none", background: C.ink, color: C.onDark, fontFamily: FONTE.mono, fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", cursor: "pointer" }}
-            onClick={concluir}
-          >
-            Pronto
-          </button>
-          <button
-            style={{ ...est.ghost, color: C.aero, borderColor: C.aero }}
+            style={{ ...est.ghost, minHeight: 48, color: C.perigo }}
             onClick={() => {
               const nome = nomeOuSemNome(semNome(edicao.nome) ? e.nome : edicao.nome);
               if (exercicioVazio({ ...e, nome: edicao.nome }) || confirm(`Excluir "${partirSubgrupo(nome).nome}"?`)) {
@@ -257,97 +249,91 @@ export default function Exercicios({ exercicios, hojeIso, addEx, upEx, renomearE
               }
             }}
           >
-            excluir
+            Excluir
           </button>
         </div>
       </div>
     ) : (
       <button
         key={e.id}
-        onClick={() => abrirEdicao(e)}
+        id={`ex-${e.id}`}
+        className="trazer"
+        onClick={(ev) => { tocado(ev.currentTarget); abrirEdicao(e); }}
         style={{
-          display: "block", width: "100%", textAlign: "left", marginBottom: 5,
-          background: C.panel, border: `1px solid ${C.line}`, borderLeft: `3px solid ${corArea}`,
-          borderRadius: tema.raioP - 1, padding: "9px 12px", cursor: "pointer",
-          fontFamily: FONTE.sans, fontSize: 14, color: C.ink,
+          display: "flex", alignItems: "center", gap: 10, width: "100%", minHeight: 54, textAlign: "left", marginBottom: 6,
+          background: C.panel, border: `1px solid ${C.line}`, borderLeft: `4px solid ${corArea}`,
+          borderRadius: tema.raioP, padding: "8px 12px", color: C.ink, fontSize: 16, lineHeight: 1.35,
         }}
       >
-        <span style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+        <span style={{ flex: 1, minWidth: 0 }}>
           {/* o subgrupo já é o título da seção: o nome aparece sem o colchete */}
-          <span style={{ fontWeight: 600, flex: 1 }}>{nomeRealcado(partirSubgrupo(nomeOuSemNome(e.nome)).nome, corArea)}</span>
-          {(e.carga || "").trim() && (
-            <span style={{ ...est.num, fontSize: 11, color: C.ink, flexShrink: 0, border: `1px solid ${C.line}`, borderRadius: 4, padding: "2px 6px" }}>
-              {e.carga}
+          <span style={{ display: "block", fontWeight: 600, overflowWrap: "anywhere" }}>
+            {nomeRealcado(partirSubgrupo(nomeOuSemNome(e.nome)).nome, corArea)}
+          </span>
+          {(e.obs || "").trim() && (
+            <span style={{ ...est.dica, display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              {e.obs}
             </span>
           )}
-          {!!e.fotos?.length && (
-            <FotoImg
-              foto={e.fotos[0]}
-              mini
-              style={{ width: 30, height: 30, flexShrink: 0, alignSelf: "center", objectFit: "cover", borderRadius: 4, border: `1px solid ${C.line}` }}
-            />
-          )}
         </span>
-        {(e.obs || "").trim() && (
-          <span style={{ display: "block", color: C.soft, fontSize: 12, marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-            {e.obs}
+        {(e.carga || "").trim() && (
+          <span style={{ ...est.num, fontSize: 14, flexShrink: 0, maxWidth: "40%", overflowWrap: "anywhere", textAlign: "right" }}>
+            {e.carga}
           </span>
+        )}
+        {!!e.fotos?.length && (
+          <FotoImg
+            foto={e.fotos[0]}
+            mini
+            style={{ width: 40, height: 40, flexShrink: 0, objectFit: "cover", borderRadius: Math.max(4, tema.raioP - 4), border: `1px solid ${C.line}` }}
+          />
         )}
       </button>
     );
 
   return (
     <>
-      <p style={{ ...est.eyebrow, marginBottom: 16 }}>
-        Nome, como executar (texto e fotos) e a carga da última vez — use-os para montar o treino do dia
-      </p>
-
       {exercicios.length > 0 && (
-        <div style={{ position: "relative", marginBottom: buscando ? 10 : 18 }}>
+        <div style={{ position: "relative", marginBottom: buscando ? 10 : 20 }}>
           <input
             value={busca}
             onChange={(ev) => setBusca(ev.target.value)}
             onKeyDown={(ev) => ev.key === "Escape" && setBusca("")}
-            placeholder="Buscar exercício pelo nome…"
+            placeholder="Buscar exercício"
             aria-label="Buscar exercício pelo nome"
-            style={{ ...est.input, paddingLeft: 34, paddingRight: buscando ? 40 : 12 }}
+            enterKeyHint="search"
+            style={{ ...est.input, paddingLeft: 42, paddingRight: buscando ? 48 : 12, background: C.panel }}
           />
-          <span aria-hidden style={{ position: "absolute", left: 13, top: "50%", transform: "translateY(-50%)", color: C.soft, fontSize: 17, lineHeight: 1, pointerEvents: "none" }}>
-            ⌕
-          </span>
+          <Icone nome="busca" tam={20} style={{ position: "absolute", left: 13, top: "calc(50% - 10px)", color: C.soft, pointerEvents: "none" }} />
           {buscando && (
             <button
               onClick={() => setBusca("")}
               aria-label="Limpar busca"
-              style={{ position: "absolute", right: 6, top: "50%", transform: "translateY(-50%)", border: "none", background: "transparent", color: C.soft, cursor: "pointer", fontSize: 16, lineHeight: 1, padding: "6px 8px" }}
+              style={{ position: "absolute", right: 0, top: 0, width: 48, height: "100%", padding: 0, border: "none", background: "transparent", color: C.soft, display: "grid", placeItems: "center" }}
             >
-              ×
+              <Icone nome="x" tam={20} />
             </button>
           )}
         </div>
       )}
 
       {buscando && achados > 0 && (
-        <p style={{ ...est.eyebrow, fontSize: 10, marginTop: 0, marginBottom: 14 }}>
+        <p style={{ ...est.dica, marginBottom: 14 }}>
           {achados} {achados === 1 ? "resultado" : "resultados"}
         </p>
       )}
 
       {buscando && achados === 0 && (
-        <div style={{ ...est.card, padding: 14, marginBottom: 18 }}>
-          <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: C.soft }}>
-            Nenhum exercício com <strong style={{ color: C.ink }}>{termo}</strong> no nome.
-          </p>
-        </div>
+        <p style={{ ...est.card, ...est.dica, fontSize: 15, marginBottom: 18 }}>
+          Nenhum exercício com <strong style={{ color: C.ink }}>{termo}</strong> no nome.
+        </p>
       )}
 
       {exercicios.length === 0 && (
-        <div style={{ ...est.card, padding: 14, marginBottom: 18 }}>
-          <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: C.soft }}>
-            Nenhum exercício ainda. Toque em <strong style={{ color: C.ink }}>+ novo</strong> numa área para cadastrar —
-            depois eles viram botões de um toque ao montar o treino no calendário.
-          </p>
-        </div>
+        <p style={{ ...est.card, ...est.dica, fontSize: 15, marginBottom: 18 }}>
+          Nenhum exercício ainda. Toque em <strong style={{ color: C.ink }}>Novo</strong> numa área para guardar como se
+          executa, com fotos, e o peso da última vez. Depois eles viram botões de um toque ao montar o treino do dia.
+        </p>
       )}
 
       {AREAS.map((area) => {
@@ -358,20 +344,19 @@ export default function Exercicios({ exercicios, hojeIso, addEx, upEx, renomearE
         const corArea = t ? cor(t) : C.soft;
         const { soltos, secoes } = repartirPorSubgrupo(itens);
         return (
-          <div key={area.id} style={{ marginBottom: 18 }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-              <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <i style={{ width: 10, height: 10, borderRadius: 3, background: corArea, display: "inline-block" }} />
-                <span style={{ fontSize: 15, fontWeight: 700, letterSpacing: "-0.01em" }}>{area.rot}</span>
-                {itens.length > 0 && <span style={{ ...est.num, fontSize: 11, color: C.soft }}>{itens.length}</span>}
-              </span>
+          <section key={area.id} style={{ marginBottom: itens.length ? 26 : 10 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 9, minHeight: 44, marginBottom: itens.length ? 8 : 0 }}>
+              <i style={{ width: 13, height: 13, borderRadius: 4, background: corArea, flexShrink: 0 }} />
+              <h2 style={est.titulo}>{area.rot}</h2>
+              {itens.length > 0 && <span style={{ ...est.num, fontSize: 14, fontWeight: 400, color: C.soft }}>{itens.length}</span>}
               {!buscando && (
                 <button
-                  style={{ ...est.ghost, padding: "4px 10px", fontSize: 10 }}
+                  style={{ ...est.ghost, marginLeft: "auto", padding: "6px 14px 6px 10px", display: "flex", alignItems: "center", gap: 5 }}
                   aria-label={`Novo exercício em ${area.rot}`}
                   onClick={() => novo(area.id)}
                 >
-                  + novo
+                  <Icone nome="mais" tam={18} />
+                  Novo
                 </button>
               )}
             </div>
@@ -379,15 +364,14 @@ export default function Exercicios({ exercicios, hojeIso, addEx, upEx, renomearE
             {soltos.map((e) => renderItem(e, corArea))}
 
             {secoes.map((s) => (
-              <div key={s.chave} style={{ marginTop: 10 }}>
-                <div style={{ ...est.eyebrow, fontSize: 10, letterSpacing: "0.1em", display: "flex", alignItems: "center", gap: 6, margin: "0 0 5px 2px" }}>
-                  {s.rot}
-                  <span style={{ ...est.num, fontSize: 10, opacity: 0.75 }}>{s.itens.length}</span>
-                </div>
+              <div key={s.chave} style={{ marginTop: 14 }}>
+                <h3 style={{ ...est.eyebrow, fontWeight: 600, margin: "0 0 7px 2px" }}>
+                  {s.rot} <span style={{ fontWeight: 400 }}>{s.itens.length}</span>
+                </h3>
                 {s.itens.map((e) => renderItem(e, corArea))}
               </div>
             ))}
-          </div>
+          </section>
         );
       })}
     </>

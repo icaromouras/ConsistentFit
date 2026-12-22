@@ -1,7 +1,9 @@
 import type { Tipo } from "../types";
-import { MES_CURTO } from "../temas";
+import { MESES, MES_CURTO, plural } from "../temas";
 import { useTema } from "../tema-ctx";
 import { parseIso } from "../dados";
+import Icone from "../Icone";
+import AreaTexto from "./AreaTexto";
 
 /** Dias entre duas datas, sem tropeçar no horário de verão. */
 const diasEntre = (a: Date, b: Date) =>
@@ -36,89 +38,97 @@ export default function Ano({ totais, ano, hojeIso, mudarAno, metaAno, setMeta, 
 
   return (
     <>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-        <button style={est.nav} onClick={() => mudarAno(-1)} aria-label="Ano anterior">‹</button>
-        <div style={{ ...est.num, fontSize: 22 }}>{ano}</div>
-        <button style={est.nav} onClick={() => mudarAno(1)} aria-label="Próximo ano">›</button>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+        <button style={est.nav} onClick={() => mudarAno(-1)} aria-label="Ano anterior"><Icone nome="esquerda" /></button>
+        <h2 style={{ ...est.titulo, fontSize: 21 }}>{ano}</h2>
+        <button style={est.nav} onClick={() => mudarAno(1)} aria-label="Próximo ano"><Icone nome="direita" /></button>
       </div>
 
-      <div style={{ ...est.card, marginBottom: 16 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 }}>
-          <div>
-            <span style={{ ...est.num, fontSize: 34 }}>{totais.dias}</span>
-            <span style={{ ...est.eyebrow, marginLeft: 8 }}>dias treinados</span>
-          </div>
-          <label style={{ ...est.eyebrow, fontSize: 10, display: "flex", alignItems: "center", gap: 6 }}>
-            meta
+      <div style={{ ...est.card, marginBottom: 14 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "8px 14px" }}>
+          <p style={{ margin: 0, display: "flex", alignItems: "baseline", gap: 10 }}>
+            <span style={{ ...est.num, fontSize: 42, lineHeight: 1.1 }}>{totais.dias}</span>
+            <span style={{ fontSize: 16 }}>{totais.dias === 1 ? "dia treinado" : "dias treinados"}</span>
+          </p>
+          <label style={{ ...est.dica, display: "flex", alignItems: "center", gap: 8 }}>
+            Meta
             <input
               type="number"
+              inputMode="numeric"
               min={0}
               value={metaAno || ""}
-              placeholder="—"
+              placeholder="0"
               onChange={(e) => setMeta(Math.max(0, parseInt(e.target.value, 10) || 0))}
-              style={{ ...est.input, width: 64, padding: "6px 8px", fontFamily: est.num.fontFamily, fontSize: 14, textAlign: "center" }}
+              style={{ ...est.input, ...est.num, width: 76, textAlign: "center" }}
             />
           </label>
         </div>
 
         {metaAno > 0 && (
           <>
-            <div style={{ height: 10, background: C.deep, borderRadius: 5, overflow: "hidden" }}>
-              <div style={{ width: `${pct}%`, height: "100%", background: C.ink, borderRadius: 5 }} />
+            <div style={{ height: 12, marginTop: 12, background: C.deep, borderRadius: 6, overflow: "hidden" }}>
+              <div style={{ width: `${pct}%`, height: "100%", background: C.ink, borderRadius: 6 }} />
             </div>
-            <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6 }}>
-              <span style={{ ...est.eyebrow, fontSize: 10 }}>{Math.round(pct)}% de {metaAno}</span>
+            <p style={{ ...est.dica, display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "0 12px", marginTop: 8 }}>
+              <span>{Math.round(pct)}% de {metaAno}</span>
               {corrente && (
-                <span style={{ ...est.eyebrow, fontSize: 10, color: delta >= 0 ? C.ink : C.aero }}>
-                  {delta === 0 ? "no ritmo" : delta > 0 ? `${delta} à frente` : `${-delta} atrás`}
+                <span style={{ color: C.ink, fontWeight: 600 }}>
+                  {delta === 0 ? "No ritmo da meta" : `${plural(Math.abs(delta), "dia", "dias")} ${delta > 0 ? "à frente" : "atrás"} do ritmo`}
                 </span>
               )}
-            </div>
+            </p>
           </>
         )}
       </div>
 
-      <div style={est.card}>
+      <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
+        {tipos.map((t) => (
+          <div key={t.id} style={{ ...est.card, flex: 1, minWidth: 0, padding: 10 }}>
+            <div style={{ ...est.num, fontSize: 24, lineHeight: 1.2 }}>{totais[t.id as Tipo]}</div>
+            {/* serve também de legenda para as barras logo abaixo */}
+            <div style={{ ...est.dica, fontSize: 13, display: "flex", alignItems: "center", gap: 5 }}>
+              <i style={{ width: 10, height: 10, borderRadius: 3, background: t.cor, flexShrink: 0 }} />
+              {t.rot}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ ...est.card, padding: "12px 16px" }}>
+        {/* a barra soma os treinos de cada tipo; o número é de dias, e um dia pode ter mais de um tipo */}
+        <p style={{ ...est.dica, display: "flex", justifyContent: "space-between", gap: 12, marginBottom: 4 }}>
+          <span>Treinos por tipo</span>
+          <span>Dias</span>
+        </p>
         {totais.porMes.map((v, i) => (
-          <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, padding: "7px 0", borderBottom: i < 11 ? `1px solid ${C.line}` : "none" }}>
-            <div style={{ ...est.eyebrow, width: 28, fontSize: 11 }}>{MES_CURTO[i]}</div>
-            <div style={{ flex: 1, display: "flex", gap: 2, height: 14, background: C.deep, borderRadius: 3, overflow: "hidden" }}>
+          <div
+            key={i}
+            role="img"
+            aria-label={`${MESES[i]}: ${plural(v.dias, "dia treinado", "dias treinados")}. ${tipos.map((t) => `${t.rot} ${v[t.id as Tipo]}`).join(", ")}`}
+            style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 36, borderTop: `1px solid ${C.line}` }}
+          >
+            <span style={{ width: 32, fontSize: 15 }}>{MES_CURTO[i]}</span>
+            <span style={{ flex: 1, display: "flex", gap: 2, height: 16, background: C.deep, borderRadius: 4, overflow: "hidden" }}>
               {tipos.map((t) => v[t.id as Tipo] > 0 && (
-                <div key={t.id} style={{ width: `${(v[t.id as Tipo] / escala) * 100}%`, background: t.cor, borderRadius: 2 }} />
+                <span key={t.id} style={{ width: `${(v[t.id as Tipo] / escala) * 100}%`, background: t.cor, borderRadius: 2 }} />
               ))}
-            </div>
-            <div style={{ ...est.num, fontSize: 12, width: 30, textAlign: "right", color: v.dias ? C.ink : C.line }}>
+            </span>
+            <span style={{ ...est.num, width: 26, fontSize: 15, textAlign: "right", fontWeight: v.dias ? 600 : 400, color: v.dias ? C.ink : C.soft }}>
               {v.dias}
-            </div>
+            </span>
           </div>
         ))}
       </div>
 
-      <div style={{ display: "flex", gap: 14, marginTop: 12, flexWrap: "wrap" }}>
-        {tipos.map((t) => (
-          <span key={t.id} style={{ ...est.eyebrow, display: "flex", alignItems: "center", gap: 6 }}>
-            <i style={{ width: 10, height: 10, background: t.cor, borderRadius: 2, display: "inline-block" }} /> {t.rot.toLowerCase()}
-          </span>
-        ))}
-      </div>
-      <div style={{ ...est.eyebrow, fontSize: 9, marginTop: 6 }}>o número à direita é o total de dias treinados no mês</div>
-
-      <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
-        {tipos.map((t) => (
-          <div key={t.id} style={{ ...est.card, flex: 1, padding: "12px 10px", borderTop: `3px solid ${t.cor}` }}>
-            <div style={{ ...est.num, fontSize: 22 }}>{totais[t.id as Tipo]}</div>
-            <div style={{ ...est.eyebrow, fontSize: 9, marginTop: 2 }}>{t.rot}</div>
-          </div>
-        ))}
-      </div>
-
-      <div style={{ ...est.eyebrow, margin: "20px 0 8px" }}>Anotações e objetivos</div>
-      <textarea
-        value={anotacoes}
-        onChange={(e) => setAnotacoes(e.target.value)}
-        placeholder={"Ex: 4 treinos por semana, correr 10 km, supino 100 kg"}
-        style={{ ...est.area, minHeight: 90 }}
-      />
+      <label style={{ display: "block", marginTop: 20 }}>
+        <span style={{ ...est.titulo, display: "block", marginBottom: 8 }}>Anotações e objetivos</span>
+        <AreaTexto
+          value={anotacoes}
+          onChange={setAnotacoes}
+          placeholder={"Ex: 4 treinos por semana, correr 10 km, supino 100 kg"}
+          style={est.area}
+        />
+      </label>
     </>
   );
 }

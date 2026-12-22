@@ -62,11 +62,11 @@ export default function FotoImg({ foto, alt = "", style, mini }: Props) {
       aria-label={sumiu ? "Foto não encontrada neste aparelho" : undefined}
       aria-hidden={!sumiu}
       style={{
-        ...style, display: "flex", alignItems: "center", justifyContent: "center",
-        background: C.deep, color: C.soft, fontSize: 18,
+        background: C.deep, color: C.soft, fontSize: 16, ...style,
+        display: "flex", alignItems: "center", justifyContent: "center",
       }}
     >
-      {sumiu ? "?" : null}
+      {sumiu && (mini ? "?" : "Foto não encontrada neste aparelho")}
     </span>
   );
 }

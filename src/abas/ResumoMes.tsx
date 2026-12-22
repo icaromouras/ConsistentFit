@@ -79,71 +79,45 @@ export default function ResumoMes({ dados, y, m, hojeIso }: Props) {
   const escalaSem = Math.max(1, ...semanas.map((s) => s.total));
 
   return (
-    <div style={{ ...est.card, marginTop: 18 }}>
-      <div style={{ ...est.eyebrow, marginBottom: 12 }}>Resumo de {MESES[m].toLowerCase()}</div>
+    <div style={{ ...est.card, marginTop: 20 }}>
+      <h2 style={{ ...est.titulo, marginBottom: 12 }}>Resumo de {MESES[m].toLowerCase()}</h2>
 
-      {/* flexWrap: em telas estreitas a comparação desce para a linha de baixo em vez de colidir */}
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "flex-end", justifyContent: "space-between", marginBottom: 14 }}>
-        <div>
-          <span style={{ ...est.num, fontSize: 34, lineHeight: 1 }}>{atual.dias}</span>
-          <span style={{ ...est.eyebrow, marginLeft: 8, whiteSpace: "nowrap" }}>de {diasNoMes} dias</span>
-          <div style={{ ...est.eyebrow, fontSize: 10, marginTop: 4 }}>{pct}% do mês</div>
-        </div>
-        <div style={{ textAlign: "right", flexGrow: 1 }}>
-          {comparacao && (
-            <div style={{ fontSize: 13, lineHeight: 1.4, color: comparacao.delta === 0 ? C.soft : comparacao.delta > 0 ? C.forca : C.aero }}>
-              {comparacao.delta === 0
-                ? `igual a ${comparacao.com}`
-                : `${Math.abs(comparacao.delta)} ${comparacao.delta > 0 ? "a mais" : "a menos"} que em ${comparacao.com}`}
-            </div>
-          )}
-          {sequencia > 1 && (
-            <div style={{ ...est.eyebrow, fontSize: 10, marginTop: 4 }}>
-              melhor sequência: {sequencia} dias
-            </div>
-          )}
-        </div>
-      </div>
+      <p style={{ margin: 0, display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "0 10px" }}>
+        <span style={{ ...est.num, fontSize: 42, lineHeight: 1.1 }}>{atual.dias}</span>
+        <span style={{ fontSize: 16, lineHeight: 1.4 }}>
+          {atual.dias === 1 ? "dia treinado" : "dias treinados"} de {diasNoMes} <span style={{ color: C.soft }}>({pct}%)</span>
+        </span>
+      </p>
+      {/* dois meses em branco não têm o que comparar */}
+      {comparacao && (atual.dias > 0 || comparacao.delta !== 0) && (
+        <p style={{ ...est.dica, marginTop: 2 }}>
+          {comparacao.delta === 0
+            ? `Igual a ${comparacao.com}`
+            : `${Math.abs(comparacao.delta)} ${comparacao.delta > 0 ? "a mais" : "a menos"} que em ${comparacao.com}`}
+        </p>
+      )}
+      {sequencia > 1 && <p style={{ ...est.dica, marginTop: 2 }}>Melhor sequência: {sequencia} dias seguidos</p>}
 
-      <div style={{ display: "flex", gap: 6, alignItems: "flex-end", marginBottom: 6 }}>
+      <p style={{ ...est.dica, margin: "18px 0 8px" }}>Dias treinados em cada semana</p>
+      <div style={{ display: "flex", gap: 8, alignItems: "flex-end", marginBottom: 18 }}>
         {semanas.map((s, i) => (
-          <div key={i} style={{ flex: s.total / escalaSem, minWidth: 0 }}>
-            <div
-              style={{
-                height: 52,
-                background: C.deep,
-                borderRadius: 5,
-                display: "flex",
-                alignItems: "flex-end",
-                overflow: "hidden",
-              }}
-              title={`Semana ${i + 1}: ${s.treinados} de ${s.total} dias`}
-            >
-              <div
-                style={{
-                  width: "100%",
-                  height: `${(s.treinados / s.total) * 100}%`,
-                  background: C.ink,
-                  borderRadius: 5,
-                }}
-              />
+          <div key={i} role="img" aria-label={`Semana ${i + 1}: ${s.treinados} de ${s.total} dias`} style={{ flex: s.total / escalaSem, minWidth: 0 }}>
+            <div style={{ height: 56, background: C.deep, borderRadius: 5, display: "flex", alignItems: "flex-end", overflow: "hidden" }}>
+              <div style={{ width: "100%", height: `${(s.treinados / s.total) * 100}%`, background: C.ink, borderRadius: 5 }} />
             </div>
-            <div style={{ ...est.num, fontSize: 11, textAlign: "center", marginTop: 5 }}>
+            <div style={{ ...est.num, fontSize: 14, textAlign: "center", marginTop: 5 }}>
               {s.treinados}
-              <span style={{ color: C.soft }}>/{s.total}</span>
+              <span style={{ fontWeight: 400, color: C.soft }}>/{s.total}</span>
             </div>
           </div>
         ))}
       </div>
-      <div style={{ ...est.eyebrow, fontSize: 9, textAlign: "center", marginBottom: 16 }}>
-        dias treinados por semana
-      </div>
 
-      <div style={{ display: "flex", gap: 8 }}>
+      <div style={{ display: "flex", gap: 10 }}>
         {tipos.map((t) => (
-          <div key={t.id} style={{ flex: 1, borderTop: `3px solid ${t.cor}`, paddingTop: 8 }}>
-            <div style={{ ...est.num, fontSize: 20 }}>{atual[t.id as Tipo]}</div>
-            <div style={{ ...est.eyebrow, fontSize: 9, marginTop: 2 }}>{t.rot}</div>
+          <div key={t.id} style={{ flex: 1, minWidth: 0, borderTop: `4px solid ${t.cor}`, paddingTop: 8 }}>
+            <div style={{ ...est.num, fontSize: 24, lineHeight: 1.2 }}>{atual[t.id as Tipo]}</div>
+            <div style={est.dica}>{t.rot}</div>
           </div>
         ))}
       </div>

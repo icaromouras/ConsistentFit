@@ -12,6 +12,7 @@ import { inserirNoTexto, sugerirCategoria, tiposDoTexto } from "../src/areas.ts"
 import {
   abrirLinha, arrumarTexto, escreverLinha, juntarTreino, removerLinha, removerSecao, temTreino, textoDaLinha, tirarTreino,
 } from "../src/montagem.ts";
+import { TEMAS, contraste, corLegivel, textoSobre, type Paleta } from "../src/temas.ts";
 import type { Agendamento, Dados, Exercicio } from "../src/types.ts";
 
 const ag = (extra: Partial<Agendamento> = {}): Agendamento => ({
@@ -212,4 +213,47 @@ test("ajustar uma linha esconde o colchete e o devolve ao gravar", () => {
 test("tirar a última linha de uma seção leva o título junto", () => {
   assert.equal(removerLinha("PEITO\n- A\n\nCORE\n- B", 1), "CORE\n- B");
   assert.equal(removerSecao("PEITO\n- A\n- B\n\nCORE\n- C", 0), "CORE\n- C");
+});
+
+const FUNDOS = ["paper", "panel", "deep", "agenda"] as const;
+
+test("textos e contornos têm contraste para ler no celular, nos quatro temas", () => {
+  for (const { nome, p } of TEMAS) {
+    const passa = (cor: keyof Paleta, fundo: keyof Paleta, minimo: number) => {
+      const c = contraste(p[cor], p[fundo]);
+      assert.ok(c >= minimo, `${nome}: ${cor} sobre ${fundo} dá ${c.toFixed(2)}, e precisa de ${minimo}`);
+    };
+    for (const fundo of FUNDOS) {
+      passa("ink", fundo, 4.5);
+      passa("soft", fundo, 4.5);
+      if (fundo !== "deep") passa("perigo", fundo, 4.5);
+      if (fundo !== "deep") passa("borda", fundo, 3);
+    }
+    passa("agendaInk", "agenda", 4.5);
+    passa("onDark", "ink", 4.5);
+  }
+});
+
+test("o número do dia se lê sobre qualquer combinação das cores do tema, sem halo", () => {
+  for (const { nome, p } of TEMAS) {
+    const [f, c, a] = [p.forca, p.core, p.aero];
+    for (const cores of [[f], [c], [a], [f, c], [f, a], [c, a], [f, c, a]]) {
+      const { color, textShadow } = textoSobre(cores, p);
+      assert.equal(textShadow, undefined, `${nome}: ${cores} precisou de halo`);
+      for (const fundo of cores) assert.ok(contraste(String(color), fundo) >= 4.5, `${nome}: ${color} sobre ${fundo}`);
+    }
+  }
+});
+
+test("cor personalizada extrema é ajustada para continuar legível como texto", () => {
+  for (const { nome, p } of TEMAS) {
+    for (const cor of ["#ffff00", "#ffffff", "#000000", "#000080", "#00ff00", "#808080"]) {
+      const lida = corLegivel(cor, p);
+      for (const fundo of FUNDOS) {
+        assert.ok(contraste(lida, p[fundo]) >= 4.5, `${nome}: ${cor} virou ${lida}, ilegível sobre ${fundo}`);
+      }
+    }
+    // amarelo e azul-marinho na mesma célula: nenhum texto serve nos dois, então entra o halo
+    assert.ok(textoSobre(["#ffff00", "#000080"], p).textShadow);
+  }
 });

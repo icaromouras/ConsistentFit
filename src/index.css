@@ -1,11 +1,127 @@
+/* Fontes dentro do app: funcionam sem internet e não dependem do Google (licença OFL, em src/fontes) */
+@font-face {
+  font-family: 'Archivo';
+  src: url('./fontes/archivo-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  src: url('./fontes/ibm-plex-mono-latin-400.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  src: url('./fontes/ibm-plex-mono-latin-600.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+
+/* --ink, --soft e --paper vêm do tema em uso (App.tsx) */
+
+:root {
+  /* altura da barra de abas: cresce com a área do traço de início do iPhone,
+     descontado o respiro que a barra já tem embaixo dos nomes */
+  --barra: calc(60px + max(0px, env(safe-area-inset-bottom) - 8px));
+}
+
 * {
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html {
+  /* sem isto o iPhone aumenta letras soltas ao deitar a tela */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
+  background: var(--paper);
 }
 
 #root {
   min-height: 100svh;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+select,
+label {
+  /* dois toques seguidos (marcar exercícios, trocar de mês) não podem dar zoom */
+  touch-action: manipulation;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+
+:is(button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* Botão de desenho pequeno com área de toque de dedo: ela passa --folga além da borda */
+.toque {
+  position: relative;
+}
+.toque::after {
+  content: '';
+  position: absolute;
+  inset: var(--folga, -4px);
+}
+
+/* Botões de concluir de um formulário comprido: ficam à mão, logo acima da barra de abas */
+.acoes {
+  position: sticky;
+  bottom: calc(var(--barra) - 1px);
+  z-index: 5;
+  display: flex;
+  gap: 8px;
+  margin: 14px -12px -8px;
+  padding: 10px 12px 8px;
+}
+
+/* O que a rolagem procura (useAcompanhar) para com folga em cima e acima da barra de abas */
+.trazer {
+  scroll-margin: 10px 0 calc(var(--barra) + 12px);
+}
+
+.cel {
+  width: 100%;
+  aspect-ratio: 1;
+  min-height: 44px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button {
+    transition: opacity 0.1s ease;
+  }
+  button:active:not(:disabled) {
+    opacity: 0.7;
+  }
+  .cel {
+    transition: transform 0.12s ease;
+  }
+  .cel:active {
+    transform: scale(0.93);
+  }
 }

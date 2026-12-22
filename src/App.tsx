@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Agendamento, Cores, Dados, DiaInfo, Exercicio, TemaId, Tipo, TreinoSalvo } from "./types";
 import { FONTE } from "./temas";
 import { TemaCtx, montarCtx } from "./tema-ctx";
@@ -11,7 +11,8 @@ import {
   apagarFotos, coletarLixo, ehDataUri, fotosDe, guardarFoto, internalizarFotos,
   limparFotos, mensagemDeFalha, novoIdFoto,
 } from "./fotos-db";
-import { esquecerRascunhos, useHoje } from "./ganchos";
+import { esquecerRascunhos, rolagemSuave, useHoje } from "./ganchos";
+import BarraAbas, { type Aba } from "./BarraAbas";
 import Mes from "./abas/Mes";
 import Ano from "./abas/Ano";
 import Biblioteca from "./abas/Biblioteca";
@@ -29,7 +30,7 @@ export default function App() {
   const [dados, setDados] = useState<Dados>(carregar);
   const [ilegivel, setIlegivel] = useState(() => dadosIlegiveis() !== null); // depois de carregar()
   const [erro, setErro] = useState(false);
-  const [aba, setAba] = useState<"mes" | "ano" | "treinos" | "tema" | "dados">("mes");
+  const [aba, setAba] = useState<Aba>("mes");
   const [cursor, setCursor] = useState(() => mesDe(hoje));
   const [sel, setSel] = useState<string | null>(null);
   const [subTreinos, setSubTreinos] = useState<"salvos" | "exercicios">("salvos");
@@ -99,13 +100,13 @@ export default function App() {
   }, [hoje, sel]);
 
   const ctx = useMemo(() => montarCtx(dados.tema, dados.cores), [dados.tema, dados.cores]);
-  const { C, est, tab, tipos } = ctx;
+  const { C, est, tab, legivel } = ctx;
 
-  // pinta a barra do navegador e o fundo além da rolagem com a cor do tema
-  useEffect(() => {
-    document.body.style.background = C.paper;
+  // o que fica fora do React: as cores usadas no index.css e a barra do navegador
+  useLayoutEffect(() => {
+    for (const nome of ["ink", "soft", "paper"] as const) document.documentElement.style.setProperty(`--${nome}`, C[nome]);
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", C.paper);
-  }, [C.paper]);
+  }, [C]);
 
   const setDia = useCallback((chave: string, patch: Partial<DiaInfo>) => {
     mudar((d) => {
@@ -226,6 +227,24 @@ export default function App() {
     return { f, c, a, dias, porMes };
   }, [dados.dias, ano]);
 
+  // com as abas sempre à mão, cada uma volta no ponto em que tinha ficado
+  const rolagem = useRef<Partial<Record<Aba, number>>>({});
+  useLayoutEffect(() => {
+    window.scrollTo(0, rolagem.current[aba] ?? 0);
+  }, [aba]);
+  const irPara = (a: Aba) => {
+    if (a !== aba) {
+      rolagem.current[aba] = window.scrollY;
+      setAba(a);
+    } else if (window.scrollY > 0) {
+      // tocar na aba em que já se está sobe ao topo; no Mês, de lá, volta para hoje
+      window.scrollTo({ top: 0, behavior: rolagemSuave() });
+    } else if (a === "mes") {
+      setSel(null);
+      setCursor(mesDe(hoje));
+    }
+  };
+
   // o dia aberto pertence ao mês que estava na tela: ao sair dele, fecha
   const navegar = (meses: number) => {
     setSel(null);
@@ -237,48 +256,35 @@ export default function App() {
 
   return (
     <TemaCtx.Provider value={ctx}>
-      <div style={{ minHeight: "100vh", background: C.paper, color: C.ink, fontFamily: FONTE.sans, padding: "18px 16px 48px", maxWidth: 620, margin: "0 auto" }}>
-        <style>{`
-          @import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;600&display=swap');
-          * { -webkit-tap-highlight-color: transparent; }
-          button:focus-visible, textarea:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid ${C.ink}; outline-offset: 2px; }
-          textarea:focus, input:focus { outline-color: ${C.ink}; }
-          @media (prefers-reduced-motion: no-preference) {
-            .cel { transition: transform .12s ease; }
-            .cel:active { transform: scale(.93); }
-            button { transition: opacity .1s ease; }
-            button:active { opacity: .75; }
-          }
-          /* !important: tab() aplica fonte e espaçamento como estilo inline */
-          @media (max-width: 420px) {
-            .tab { font-size: 9.5px !important; letter-spacing: 0.02em !important; }
-          }
-        `}</style>
-
-        <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 4 }}>
-          <h1 style={{ margin: 0, fontSize: 26, fontWeight: ctx.tema.peso, letterSpacing: "-0.035em" }}>
-            Consistent<span style={{ color: C.aero }}>Fit</span>
-          </h1>
-          <span style={est.eyebrow}>{erro ? "não salvou" : `${ano}`}</span>
-        </div>
-        <p style={{ ...est.eyebrow, margin: "0 0 16px", fontSize: 10 }}>constância antes de intensidade</p>
+      <div
+        style={{
+          minHeight: "100svh", maxWidth: 620, margin: "0 auto", background: C.paper, color: C.ink, fontFamily: FONTE.sans,
+          paddingTop: "max(14px, env(safe-area-inset-top))",
+          paddingRight: "max(16px, env(safe-area-inset-right))",
+          paddingBottom: `calc(var(--barra) + ${erro ? 120 : 28}px)`,
+          paddingLeft: "max(16px, env(safe-area-inset-left))",
+        }}
+      >
+        <h1 style={{ margin: "0 0 12px", fontSize: 22, lineHeight: 1.3, fontWeight: ctx.tema.peso, letterSpacing: "-0.035em" }}>
+          Consistent<span style={{ color: legivel(C.aero) }}>Fit</span>
+        </h1>
 
         {ilegivel && (
           <div
             role="alert"
-            style={{ ...est.card, padding: 14, marginBottom: 16, borderLeft: `3px solid ${C.aero}`, fontSize: 14, lineHeight: 1.5 }}
+            style={{ ...est.card, marginBottom: 16, borderLeft: `4px solid ${C.perigo}`, fontSize: 15, lineHeight: 1.5 }}
           >
             Os dados guardados neste aparelho não puderam ser lidos, por isso o app abriu vazio. Nada foi jogado fora:
             o original está guardado à parte. Se você tem um backup, importe em <strong>Dados</strong>.
-            <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
               <button
-                style={{ ...est.ghost, flex: 1, color: C.ink, borderColor: C.ink }}
+                style={{ ...est.ghost, flex: "1 0 auto" }}
                 onClick={() => baixarArquivo("consistentfit-original.json", dadosIlegiveis() ?? "")}
               >
-                baixar original
+                Baixar original
               </button>
               <button
-                style={{ ...est.ghost, flex: 1 }}
+                style={{ ...est.ghost, flex: "1 0 auto" }}
                 onClick={() => {
                   if (!confirm("Descartar o original dos dados que não puderam ser lidos? Não dá para desfazer.")) return;
                   esquecerIlegiveis();
@@ -288,32 +294,11 @@ export default function App() {
                   gravar();
                 }}
               >
-                descartar
+                Descartar
               </button>
             </div>
           </div>
         )}
-
-        {/* "não salvou" no canto é discreto demais para o caso em que o armazenamento
-            encheu: aí tudo o que for marcado a partir de agora se perde ao fechar */}
-        {erro && (
-          <div
-            role="alert"
-            style={{
-              ...est.card, padding: 12, marginBottom: 16,
-              borderLeft: `3px solid ${C.aero}`, fontSize: 13, lineHeight: 1.5,
-            }}
-          >
-            O navegador não está conseguindo salvar os dados do app. Exporte um backup em <strong>Dados</strong> agora;
-            até isso se resolver, o que você marcar pode se perder ao fechar o app.
-          </div>
-        )}
-
-        <div style={{ display: "flex", gap: 3, background: C.deep, padding: 4, borderRadius: ctx.tema.raioP + 1, marginBottom: 18 }}>
-          {([["mes", "Mês"], ["ano", "Ano"], ["treinos", "Treinos"], ["tema", "Tema"], ["dados", "Dados"]] as const).map(([k, l]) => (
-            <button key={k} className="tab" style={tab(aba === k)} onClick={() => setAba(k)}>{l}</button>
-          ))}
-        </div>
 
         {aba === "mes" && (
           <Mes
@@ -349,9 +334,9 @@ export default function App() {
 
         {aba === "treinos" && (
           <>
-            <div style={{ display: "flex", gap: 3, background: C.deep, padding: 3, borderRadius: ctx.tema.raioP, marginBottom: 16, maxWidth: 300 }}>
+            <div style={{ display: "flex", gap: 4, background: C.deep, padding: 4, borderRadius: ctx.tema.raioP + 2, marginBottom: 16 }}>
               {([["salvos", "Treinos"], ["exercicios", "Exercícios"]] as const).map(([k, l]) => (
-                <button key={k} style={{ ...tab(subTreinos === k), padding: "7px 0", fontSize: 11 }} onClick={() => setSubTreinos(k)}>
+                <button key={k} className="toque" aria-pressed={subTreinos === k} style={tab(subTreinos === k)} onClick={() => setSubTreinos(k)}>
                   {l}
                 </button>
               ))}
@@ -414,10 +399,24 @@ export default function App() {
           />
         )}
 
-        <p style={{ ...est.eyebrow, fontSize: 9, textAlign: "center", marginTop: 40, color: C.line }}>
-          {tipos.map((t) => t.rot.toLowerCase()).join(" · ")} — um dia com qualquer um deles conta como dia treinado
-        </p>
+        <p style={{ ...est.eyebrow, textAlign: "center", margin: "32px 0 0" }}>constância antes de intensidade</p>
       </div>
+
+      <BarraAbas
+        atual={aba}
+        aoTocar={irPara}
+        // sem conseguir gravar, tudo o que for marcado se perde ao fechar o app: o
+        // aviso fica preso à barra, à vista em qualquer ponto da tela
+        aviso={erro && (
+          <p
+            role="alert"
+            style={{ margin: 0, padding: "10px 16px", borderLeft: `4px solid ${C.perigo}`, borderBottom: `1px solid ${C.line}`, fontSize: 14, lineHeight: 1.45, color: C.ink }}
+          >
+            <strong>O app não está conseguindo salvar.</strong> Exporte um backup em Dados agora: até isso se resolver, o
+            que você marcar pode se perder ao fechar.
+          </p>
+        )}
+      />
     </TemaCtx.Provider>
   );
 }

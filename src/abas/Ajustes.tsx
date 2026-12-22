@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { Dados } from "../types";
-import { FONTE } from "../temas";
+import { plural } from "../temas";
 import { useTema } from "../tema-ctx";
 import { baixarBackup, lerBackup, treinou } from "../dados";
 import { tamanhoLegivel } from "../fotos";
 import { embutirFotos, fotosDe, tamanhoDasFotos } from "../fotos-db";
+import Icone from "../Icone";
 
 interface Props {
   dados: Dados;
@@ -15,13 +16,11 @@ interface Props {
 
 type Aviso = { tipo: "ok" | "erro"; texto: string } | null;
 
-const plural = (n: number, sing: string, plur: string) => `${n} ${n === 1 ? sing : plur}`;
-
 const descrever = (r: { dias: number; agendamentos: number; salvos: number; exercicios: number }) =>
   `${plural(r.dias, "dia treinado", "dias treinados")}, ${plural(r.agendamentos, "treino agendado", "treinos agendados")}, ${plural(r.salvos, "treino salvo", "treinos salvos")} e ${plural(r.exercicios, "exercício", "exercícios")}`;
 
 export default function Ajustes({ dados, importar, apagarTudo }: Props) {
-  const { C, est, tema } = useTema();
+  const { C, est, primario } = useTema();
   const inputRef = useRef<HTMLInputElement>(null);
   const [aviso, setAviso] = useState<Aviso>(null);
 
@@ -92,57 +91,38 @@ export default function Ajustes({ dados, importar, apagarTudo }: Props) {
     });
   };
 
-  const botao = (primario: boolean): React.CSSProperties => ({
-    width: "100%",
-    padding: "13px",
-    borderRadius: tema.raioP,
-    border: primario ? "none" : `1px solid ${C.line}`,
-    background: primario ? C.ink : "transparent",
-    color: primario ? C.onDark : C.ink,
-    fontFamily: FONTE.mono,
-    fontSize: 12,
-    letterSpacing: "0.08em",
-    textTransform: "uppercase",
-    cursor: "pointer",
-  });
-
   return (
     <>
-      <div style={{ ...est.eyebrow, marginBottom: 8 }}>Backup</div>
-      <p style={{ margin: "0 0 14px", fontSize: 14, lineHeight: 1.5, color: C.soft }}>
-        Seus treinos ficam salvos só neste navegador. Exporte um arquivo de vez em quando para não perder nada se
-        trocar de aparelho ou limpar os dados do navegador.
+      <h2 style={{ ...est.titulo, marginBottom: 6 }}>Backup</h2>
+      <p style={{ ...est.dica, fontSize: 15, marginBottom: 14 }}>
+        Seus treinos ficam só neste aparelho. Exporte um arquivo de vez em quando para não perder nada se trocar de
+        celular ou limpar os dados do navegador.
       </p>
 
       <div style={{ ...est.card, marginBottom: 14 }}>
-        <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
-          {[
-            ["Dias", atual.dias],
-            ["Agendados", atual.agendamentos],
-            ["Salvos", atual.salvos],
-            ["Exercícios", atual.exercicios],
-          ].map(([rot, n]) => (
-            <div key={rot as string} style={{ flex: 1 }}>
-              <div style={{ ...est.num, fontSize: 20 }}>{n}</div>
-              <div style={{ ...est.eyebrow, fontSize: 9, marginTop: 2 }}>{rot}</div>
-            </div>
-          ))}
-        </div>
-
+        {([
+          ["Dias treinados", atual.dias],
+          ["Treinos agendados", atual.agendamentos],
+          ["Treinos guardados", atual.salvos],
+          ["Exercícios", atual.exercicios],
+        ] as const).map(([rot, n], i) => (
+          <div key={rot} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", minHeight: 38, borderTop: i ? `1px solid ${C.line}` : "none", fontSize: 16 }}>
+            {rot}
+            <span style={est.num}>{n}</span>
+          </div>
+        ))}
         {totalFotos > 0 && (
-          <p style={{ margin: "0 0 12px", fontSize: 12, lineHeight: 1.55, color: C.soft }}>
-            <span style={{ ...est.num, color: C.ink }}>
-              {plural(totalFotos, "foto de execução", "fotos de execução")}
-            </span>{" "}
-            ocupando cerca de <span style={{ ...est.num, color: C.ink }}>{tamanhoLegivel(bytesFotos)}</span> — elas
-            vão no backup e são quase todo o tamanho dele.
-          </p>
+          // as fotos vão no arquivo e são quase todo o tamanho dele
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, minHeight: 38, borderTop: `1px solid ${C.line}`, fontSize: 16 }}>
+            <span>{plural(totalFotos, "foto de execução", "fotos de execução")}</span>
+            <span style={{ ...est.num, whiteSpace: "nowrap" }}>{tamanhoLegivel(bytesFotos)}</span>
+          </div>
         )}
 
-        <button style={{ ...botao(true), marginBottom: 8 }} onClick={aoExportar}>
+        <button style={{ ...primario(), width: "100%", margin: "14px 0 8px" }} onClick={aoExportar}>
           Exportar backup
         </button>
-        <button style={botao(false)} onClick={() => inputRef.current?.click()}>
+        <button style={{ ...est.ghost, width: "100%", minHeight: 48 }} onClick={() => inputRef.current?.click()}>
           Importar backup
         </button>
         <input
@@ -158,37 +138,31 @@ export default function Ajustes({ dados, importar, apagarTudo }: Props) {
         <div
           role="status"
           style={{
-            ...est.card,
-            padding: 12,
-            marginBottom: 14,
-            borderLeft: `3px solid ${aviso.tipo === "ok" ? C.forca : C.aero}`,
-            fontSize: 13,
-            lineHeight: 1.5,
-            color: C.ink,
+            ...est.card, display: "flex", gap: 10, padding: 14, marginBottom: 14, fontSize: 15, lineHeight: 1.5,
+            borderLeft: `4px solid ${aviso.tipo === "ok" ? C.ink : C.perigo}`,
           }}
         >
-          {aviso.texto}
+          <Icone nome={aviso.tipo === "ok" ? "feito" : "info"} style={{ color: aviso.tipo === "ok" ? C.ink : C.perigo }} />
+          <span>{aviso.texto}</span>
         </div>
       )}
 
-      <p style={{ ...est.eyebrow, fontSize: 10, lineHeight: 1.6, color: C.soft, marginBottom: 30 }}>
-        No celular, o arquivo vai para os downloads ou para a folha de compartilhamento — de lá dá para salvar no
-        Drive, iCloud ou mandar por e-mail.
+      <p style={est.dica}>
+        No celular, o arquivo vai para os downloads ou abre a folha de compartilhamento. De lá dá para salvar no Drive,
+        no iCloud ou mandar por e-mail.
       </p>
 
-      <div style={{ borderTop: `1px solid ${C.line}`, paddingTop: 20 }}>
-        <button
-          onClick={() => {
-            if (confirm("Apagar TODOS os dados do app (dias treinados, treinos, exercícios, fotos e metas)?\n\nNão dá para desfazer.")) {
-              apagarTudo();
-              setAviso({ tipo: "ok", texto: "Tudo apagado. O app voltou ao estado inicial." });
-            }
-          }}
-          style={{ ...est.ghost, width: "100%", padding: "11px", color: C.aero, borderColor: C.aero }}
-        >
-          Apagar tudo
-        </button>
-      </div>
+      <button
+        onClick={() => {
+          if (confirm("Apagar TODOS os dados do app (dias treinados, treinos, exercícios, fotos e metas)?\n\nNão dá para desfazer.")) {
+            apagarTudo();
+            setAviso({ tipo: "ok", texto: "Tudo apagado. O app voltou ao estado inicial." });
+          }
+        }}
+        style={{ ...est.ghost, width: "100%", minHeight: 48, marginTop: 40, color: C.perigo }}
+      >
+        Apagar tudo
+      </button>
     </>
   );
 }

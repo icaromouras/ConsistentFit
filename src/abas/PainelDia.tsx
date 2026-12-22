@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { Agendamento, Cat, DiaInfo, Exercicio, Repet, TreinoSalvo } from "../types";
-import { DIA_CURTO, DIA_LONGO, FONTE, MESES, SEM } from "../temas";
+import { DIA_CURTO, DIA_LONGO, MESES, SEM } from "../temas";
 import { useTema } from "../tema-ctx";
 import { agendadosNoDia, parseIso, patchRepeticao, repeteNaSemana, uid } from "../dados";
 import { GRUPOS, ROT_CAT } from "../categorias";
 import { sugerirCategoria, tiposDoTexto } from "../areas";
 import { arrumarTexto } from "../montagem";
-import { useRascunho } from "../ganchos";
+import { useAcompanhar, useRascunho } from "../ganchos";
 import { ehLinhaCabecalho, partesDaLinha, partirSubgrupo, progresso } from "../treino-texto";
+import Icone from "../Icone";
+import Escolha from "./Escolha";
 import ModalTreino from "./ModalTreino";
 import MontarTreino from "./MontarTreino";
 
@@ -42,15 +44,9 @@ interface Props {
 }
 
 export default function PainelDia({ k, dia, agendamentos, salvos, exercicios, setDia, addAg, upAg, delAg, addSalvo, upEx, addFoto }: Props) {
-  const { C, est, chip, tipos, tema } = useTema();
+  const { C, est, chip, primario, tipos, tema } = useTema();
   const data = parseIso(k);
-  const raizRef = useRef<HTMLDivElement>(null);
-
-  // o painel abre abaixo do calendário; sem isso, em telas baixas o usuário nem percebe que abriu
-  useEffect(() => {
-    const suave = !matchMedia("(prefers-reduced-motion: reduce)").matches;
-    raizRef.current?.scrollIntoView({ behavior: suave ? "smooth" : "auto", block: "nearest" });
-  }, []);
+  const diaDoMes = `${data.getDate()} de ${MESES[data.getMonth()].toLowerCase()}`;
 
   const [aberto, setAberto] = useState<string | null>(null);
 
@@ -90,6 +86,11 @@ export default function PainelDia({ k, dia, agendamentos, salvos, exercicios, se
     else setRascunho({ ...montado, diasSemana: novo });
   };
 
+  // ao abrir, o editor vem para o alto da tela; ao guardar, volta ao dia, onde o treino aparece
+  const painelRef = useRef<HTMLDivElement>(null);
+  const montadorRef = useRef<HTMLDivElement>(null);
+  useAcompanhar(montando ? emEdicao?.id ?? "novo" : null, (editor) => (editor ? montadorRef : painelRef).current, true);
+
   const abrirNovo = () => setRascunho(montado);
   const abrirEdicao = (a: Agendamento) => {
     setSemDias(false);
@@ -126,19 +127,19 @@ export default function PainelDia({ k, dia, agendamentos, salvos, exercicios, se
   const guardarNaBiblioteca = (a: Agendamento) => {
     if (!nomeSalvar.trim()) return;
     addSalvo({ id: uid(), cat: catSalvar, nome: nomeSalvar.trim(), texto: a.texto });
-    setSalvoMsg({ id: a.id, texto: `Guardado em Treinos como "${nomeSalvar.trim()}".` });
+    setSalvoMsg({ id: a.id, texto: `Guardado em Treinos → ${ROT_CAT[catSalvar]} como "${nomeSalvar.trim()}".` });
     setSalvarId(null);
     setNomeSalvar("");
   };
 
+  /** "Toda semana (ter, sex) · força, core" — null se não há nada a dizer. */
   const meta = (a: Agendamento) => {
-    const partes = [ROT_REPET[a.repet], ...a.tipos.map((t) => tipos.find((x) => x.id === t)!.rot.toLowerCase())]
-      .filter(Boolean);
-    if (repeteNaSemana(a.repet)) {
-      partes[0] = `${ROT_REPET[a.repet]} · ${a.diasSemana.map((d) => DIA_CURTO[d]).join(", ")}`;
-    }
-    if (partes.length === 0) return null;
-    return <span style={{ ...est.eyebrow, color: C.agendaInk, fontSize: 10 }}>{partes.join(" · ")}</span>;
+    const repete = repeteNaSemana(a.repet)
+      ? `${ROT_REPET[a.repet]} (${a.diasSemana.map((d) => DIA_CURTO[d]).join(", ")})`
+      : ROT_REPET[a.repet];
+    const doTreino = a.tipos.map((t) => tipos.find((x) => x.id === t)!.rot.toLowerCase()).join(", ");
+    const partes = [repete, doTreino].filter(Boolean).join(" · ");
+    return partes && partes[0].toUpperCase() + partes.slice(1);
   };
 
   const agAberto = aberto ? doDia.find((a) => a.id === aberto) : undefined;
@@ -147,58 +148,56 @@ export default function PainelDia({ k, dia, agendamentos, salvos, exercicios, se
   const MAX_LINHAS_PREVIA = 6;
   const previaTreino = (a: Agendamento) => {
     const linhas = a.texto.split("\n").filter((l) => l.trim());
-    const feito = progresso(a.texto, dia.feitos ?? []);
+    const aMais = linhas.length - MAX_LINHAS_PREVIA;
+    const { feitos, total } = progresso(a.texto, dia.feitos ?? []);
     return (
       <button
         onClick={() => setAberto(a.id)}
         aria-label="Abrir treino em tela cheia"
         style={{
-          display: "block", width: "100%", textAlign: "left",
-          background: C.panel, border: `1px solid ${C.line}`, borderRadius: tema.raioP,
-          padding: "10px 12px", cursor: "pointer", fontFamily: FONTE.sans, color: C.ink,
+          display: "block", width: "100%", textAlign: "left", padding: 12,
+          background: C.panel, border: `1px solid ${C.line}`, borderRadius: tema.raioP, color: C.ink,
         }}
       >
         {linhas.slice(0, MAX_LINHAS_PREVIA).map((l, i) => {
           const t = l.trim();
           if (ehLinhaCabecalho(t)) {
             return (
-              <div key={i} style={{ fontFamily: FONTE.mono, fontSize: 10, fontWeight: 600, letterSpacing: "0.1em", textTransform: "uppercase", color: C.soft, margin: i === 0 ? "0 0 3px" : "8px 0 3px" }}>
+              <span key={i} style={{ ...est.eyebrow, display: "block", fontWeight: 600, margin: i === 0 ? "0 0 2px" : "8px 0 2px" }}>
                 {t}
-              </div>
+              </span>
             );
           }
           // a prévia é curta: mostra o nome sem o colchete, sem gastar linha com
           // subtítulo de subgrupo — a tela cheia é que separa por subgrupo
           const { nome, detalhe: det } = partesDaLinha(t);
           return (
-            <div key={i} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13, lineHeight: 1.6 }}>
+            <span key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, fontSize: 15, lineHeight: 1.6 }}>
               <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{partirSubgrupo(nome).nome}</span>
-              {det && <span style={{ ...est.num, fontSize: 12, color: C.soft, flexShrink: 0 }}>{det}</span>}
-            </div>
+              {/* séries compridas também se cortam: a prévia não pode empurrar a tela */}
+              {det && <span style={{ ...est.num, fontSize: 13, color: C.soft, flexShrink: 0, maxWidth: "45%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{det}</span>}
+            </span>
           );
         })}
-        {linhas.length > MAX_LINHAS_PREVIA && (
-          <div style={{ ...est.eyebrow, fontSize: 9, marginTop: 4 }}>
-            +{linhas.length - MAX_LINHAS_PREVIA} {linhas.length - MAX_LINHAS_PREVIA === 1 ? "linha" : "linhas"} — toque para ver tudo
-          </div>
+        {aMais > 0 && (
+          <span style={{ ...est.dica, display: "block", marginTop: 2 }}>e mais {aMais} {aMais === 1 ? "linha" : "linhas"}</span>
         )}
-        {feito.feitos > 0 && (
-          <div style={{ ...est.eyebrow, fontSize: 9, marginTop: 6, color: C.forca }}>
-            {feito.feitos} de {feito.total} feitos
-          </div>
-        )}
+        <span style={{ ...primario(), minHeight: 46, marginTop: 10, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+          {feitos === 0 ? "Abrir treino" : feitos < total ? `Continuar (${feitos} de ${total})` : "Treino completo"}
+          <Icone nome="direita" tam={18} />
+        </span>
       </button>
     );
   };
 
   const montador = (
-    <div style={{ marginTop: 14, borderTop: `1px solid ${C.line}`, paddingTop: 14 }}>
-      <div style={{ ...est.eyebrow, marginBottom: 8 }}>
+    <div ref={montadorRef} className="trazer" style={{ marginTop: 16, borderTop: `1px solid ${C.line}`, paddingTop: 16 }}>
+      <h3 style={{ ...est.titulo, fontSize: 17, marginBottom: 10 }}>
         {emEdicao ? "Alterar treino do dia" : "Montar treino do dia"}
-      </div>
+      </h3>
 
       {emEdicao && emEdicao.repet !== "nunca" && (
-        <p style={{ margin: "0 0 10px", fontSize: 13, lineHeight: 1.5, color: C.soft }}>
+        <p style={{ ...est.dica, marginBottom: 10 }}>
           Este treino se repete: o que você mudar vale para todos os dias dele.
         </p>
       )}
@@ -210,73 +209,52 @@ export default function PainelDia({ k, dia, agendamentos, salvos, exercicios, se
         exercicios={exercicios}
       />
 
-      <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 12 }}>
-        <span style={{ ...est.eyebrow, fontSize: 10 }}>Repetir</span>
-        <select
-          value={repet}
-          onChange={(e) => setRepet(e.target.value as Repet)}
-          style={{ ...est.input, flex: 1, padding: "8px 10px", cursor: "pointer" }}
-        >
+      <div style={{ marginTop: 14 }}>
+        <Escolha rotulo="Repetir" value={repet} onChange={(e) => setRepet(e.target.value as Repet)}>
           <option value="nunca">Só neste dia</option>
           <option value="semanal">Toda semana</option>
           <option value="quinzenal">A cada 15 dias</option>
           <option value="mensal">Todo mês</option>
-        </select>
+        </Escolha>
       </div>
 
       {repeteNaSemana(repet) && (
-        <div style={{ display: "flex", gap: 5, marginTop: 8 }}>
-          {SEM.map((rot, d) => (
-            <button key={d} aria-pressed={diasSem.includes(d)} aria-label={DIA_CURTO[d]}
-              onClick={() => togDiaSem(d)}
-              style={{
-                flex: 1, aspectRatio: "1", borderRadius: Math.max(3, tema.raioP - 2), cursor: "pointer",
-                border: `1.5px solid ${diasSem.includes(d) ? C.ink : C.line}`,
-                background: diasSem.includes(d) ? C.ink : "transparent",
-                color: diasSem.includes(d) ? C.onDark : C.soft,
-                fontFamily: FONTE.mono, fontSize: 12,
-              }}>
-              {rot}
-            </button>
-          ))}
+        <div role="group" aria-label="Dias da semana" style={{ display: "flex", gap: 5, marginTop: 10 }}>
+          {SEM.map((rot, d) => {
+            const on = diasSem.includes(d);
+            return (
+              <button key={d} aria-pressed={on} aria-label={DIA_CURTO[d]} onClick={() => togDiaSem(d)}
+                style={{
+                  flex: 1, minWidth: 0, height: 46, padding: 0, borderRadius: Math.max(3, tema.raioP - 2),
+                  border: `1.5px solid ${on ? C.ink : C.borda}`,
+                  background: on ? C.ink : "transparent", color: on ? C.onDark : C.ink,
+                  fontSize: 15, fontWeight: 600,
+                }}>
+                {rot}
+              </button>
+            );
+          })}
         </div>
       )}
       {(semDias || !caiNesteDia) && (
-        <p role="status" style={{ margin: "8px 0 0", fontSize: 13, lineHeight: 1.5, color: C.soft }}>
+        <p role="status" style={{ ...est.dica, marginTop: 8 }}>
           {semDias
             ? "Escolha pelo menos um dia da semana."
             : `Assim ele não aparece ${data.getDay() === 0 || data.getDay() === 6 ? "neste" : "nesta"} ${DIA_LONGO[data.getDay()]}, só nos dias marcados.`}
         </p>
       )}
 
-      <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+      {/* preso ao pé da tela enquanto se monta: a lista de exercícios é comprida */}
+      <div className="acoes" style={{ background: C.panel, borderTop: `1px solid ${C.line}` }}>
         {emEdicao ? (
           // já gravado a cada toque: aqui só se fecha
-          <button
-            onClick={concluirEdicao}
-            style={{
-              flex: 1, padding: "11px", borderRadius: tema.raioP, border: "none",
-              background: C.ink, color: C.onDark, fontFamily: FONTE.mono, fontSize: 12,
-              letterSpacing: "0.08em", textTransform: "uppercase", cursor: "pointer",
-            }}
-          >
-            Pronto
-          </button>
+          <button onClick={concluirEdicao} style={{ ...primario(), flex: 1 }}>Pronto</button>
         ) : (
           <>
-            <button
-              onClick={salvarNovo}
-              disabled={!podeSalvar}
-              style={{
-                flex: 1, padding: "11px", borderRadius: tema.raioP, border: "none",
-                background: podeSalvar ? C.ink : C.deep, color: podeSalvar ? C.onDark : C.soft,
-                fontFamily: FONTE.mono, fontSize: 12, letterSpacing: "0.08em",
-                textTransform: "uppercase", cursor: podeSalvar ? "pointer" : "default",
-              }}
-            >
-              Salvar treino do dia
+            <button onClick={salvarNovo} disabled={!podeSalvar} aria-label="Salvar treino do dia" style={{ ...primario(podeSalvar), flex: 1 }}>
+              Salvar treino
             </button>
-            <button style={est.ghost} onClick={cancelarNovo}>cancelar</button>
+            <button style={{ ...est.ghost, minHeight: 48 }} onClick={cancelarNovo}>Cancelar</button>
           </>
         )}
       </div>
@@ -284,13 +262,13 @@ export default function PainelDia({ k, dia, agendamentos, salvos, exercicios, se
   );
 
   return (
-    <div ref={raizRef} style={{ ...est.card, marginTop: 16 }}>
-      <div style={{ ...est.eyebrow, marginBottom: 12 }}>
-        {data.getDate()} de {MESES[data.getMonth()]} · {DIA_CURTO[data.getDay()]}
-      </div>
+    <div ref={painelRef} className="trazer" style={{ ...est.card, marginTop: 16 }}>
+      <h2 style={est.titulo}>
+        {diaDoMes}<span style={{ color: C.soft, fontWeight: 400 }}>, {DIA_LONGO[data.getDay()]}</span>
+      </h2>
 
-      <div style={{ ...est.eyebrow, fontSize: 9, marginBottom: 6 }}>marcar o que você treinou</div>
-      <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+      <p style={{ ...est.dica, margin: "10px 0 6px" }}>O que você treinou?</p>
+      <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
         {tipos.map((t) => (
           <button key={t.id} style={chip(!!dia[t.id], t.cor)} aria-pressed={!!dia[t.id]}
             onClick={() => setDia(k, { [t.id]: !dia[t.id] })}>
@@ -302,30 +280,28 @@ export default function PainelDia({ k, dia, agendamentos, salvos, exercicios, se
       <input
         value={dia.nota || ""}
         onChange={(e) => setDia(k, { nota: e.target.value })}
-        placeholder="O que você fez (ex: costas + 20 min esteira)"
+        placeholder="Anotação (ex: 20 min de esteira)"
+        aria-label="Anotação do dia"
         style={est.input}
       />
 
       {ags.length > 0 && (
-        <div style={{ marginTop: 16 }}>
-          <div style={{ ...est.eyebrow, marginBottom: 8 }}>Treino do dia</div>
+        <div style={{ marginTop: 18 }}>
+          <h3 style={{ ...est.titulo, fontSize: 17, marginBottom: 8 }}>Treino do dia</h3>
           {ags.map((a) =>
             alvo === a.id ? (
               <div key={a.id}>{montador}</div>
             ) : (
-              <div key={a.id} style={{ background: C.agenda, border: `1px solid ${C.line}`, borderRadius: tema.raioP + 2, padding: 12, marginBottom: 8 }}>
-                {meta(a) && <div style={{ marginBottom: 8 }}>{meta(a)}</div>}
+              <div key={a.id} style={{ background: C.agenda, border: `1px solid ${C.line}`, borderRadius: tema.raioP + 2, padding: 10, marginBottom: 10 }}>
+                {meta(a) && <p style={{ ...est.dica, color: C.agendaInk, margin: "0 2px 8px" }}>{meta(a)}</p>}
                 {previaTreino(a)}
 
-                <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-                  <button
-                    style={{ ...est.ghost, flex: 1, padding: "8px 6px", fontSize: 10, color: C.ink, borderColor: C.ink }}
-                    onClick={() => abrirEdicao(a)}
-                  >
-                    alterar
+                <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+                  <button style={{ ...est.ghost, flex: 1, padding: "8px 4px" }} onClick={() => abrirEdicao(a)}>
+                    Alterar
                   </button>
                   <button
-                    style={{ ...est.ghost, flex: 1, padding: "8px 6px", fontSize: 10 }}
+                    style={{ ...est.ghost, flex: 1, padding: "8px 4px" }}
                     aria-expanded={salvarId === a.id}
                     onClick={() => {
                       if (salvarId !== a.id) {
@@ -336,10 +312,10 @@ export default function PainelDia({ k, dia, agendamentos, salvos, exercicios, se
                       setSalvarId((id) => (id === a.id ? null : a.id));
                     }}
                   >
-                    guardar
+                    Guardar
                   </button>
                   <button
-                    style={{ ...est.ghost, flex: 1, padding: "8px 6px", fontSize: 10 }}
+                    style={{ ...est.ghost, flex: 1, padding: "8px 4px", color: C.perigo }}
                     onClick={() => {
                       const msg = a.repet === "nunca"
                         ? "Excluir este treino?"
@@ -347,51 +323,44 @@ export default function PainelDia({ k, dia, agendamentos, salvos, exercicios, se
                       if (confirm(msg)) delAg(a.id);
                     }}
                   >
-                    excluir
+                    Excluir
                   </button>
                 </div>
 
                 {salvarId === a.id && (
-                  <div style={{ marginTop: 8, border: `1px solid ${C.line}`, borderRadius: tema.raioP, padding: 12, background: C.panel }}>
-                    <div style={{ ...est.eyebrow, fontSize: 9, marginBottom: 8 }}>guardar em Treinos para reusar</div>
+                  <div style={{ marginTop: 10, border: `1px solid ${C.line}`, borderRadius: tema.raioP, padding: 12, background: C.panel }}>
+                    <p style={{ ...est.dica, marginBottom: 8 }}>Guardar em Treinos, para usar em outros dias</p>
                     <input
                       value={nomeSalvar}
                       autoFocus
                       onChange={(e) => setNomeSalvar(e.target.value)}
                       placeholder="Nome do treino (ex: Peito 1)"
-                      style={{ ...est.input, marginBottom: 8 }}
+                      aria-label="Nome do treino"
+                      style={{ ...est.input, marginBottom: 10 }}
                     />
-                    <select
-                      value={catSalvar}
-                      onChange={(e) => setCatSalvar(e.target.value as Cat)}
-                      style={{ ...est.input, marginBottom: 10, cursor: "pointer" }}
-                    >
+                    <Escolha rotulo="Em" value={catSalvar} onChange={(e) => setCatSalvar(e.target.value as Cat)}>
                       {GRUPOS.flatMap((g) => g.cats).map((c) => (
                         <option key={c.id} value={c.id}>{c.rot}</option>
                       ))}
-                    </select>
-                    <div style={{ display: "flex", gap: 8 }}>
+                    </Escolha>
+                    <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
                       <button
                         onClick={() => guardarNaBiblioteca(a)}
                         aria-label="Guardar na biblioteca de treinos"
                         disabled={!nomeSalvar.trim()}
-                        style={{
-                          flex: 1, padding: "9px", borderRadius: tema.raioP - 1, border: "none",
-                          background: nomeSalvar.trim() ? C.ink : C.deep, color: nomeSalvar.trim() ? C.onDark : C.soft,
-                          fontFamily: FONTE.mono, fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase",
-                          cursor: nomeSalvar.trim() ? "pointer" : "default",
-                        }}
+                        style={{ ...primario(!!nomeSalvar.trim()), flex: 1 }}
                       >
                         Guardar
                       </button>
-                      <button style={est.ghost} onClick={() => setSalvarId(null)}>cancelar</button>
+                      <button style={{ ...est.ghost, minHeight: 48 }} onClick={() => setSalvarId(null)}>Cancelar</button>
                     </div>
                   </div>
                 )}
 
                 {salvoMsg?.id === a.id && (
-                  <p role="status" style={{ ...est.eyebrow, fontSize: 10, lineHeight: 1.5, color: C.forca, margin: "8px 0 0" }}>
-                    {salvoMsg.texto} <span style={{ color: C.soft }}>({ROT_CAT[catSalvar]})</span>
+                  <p role="status" style={{ ...est.dica, color: C.ink, display: "flex", gap: 6, margin: "10px 2px 0" }}>
+                    <Icone nome="feito" tam={18} />
+                    <span>{salvoMsg.texto}</span>
                   </p>
                 )}
               </div>
@@ -402,10 +371,11 @@ export default function PainelDia({ k, dia, agendamentos, salvos, exercicios, se
 
       {!montando && (
         <button
-          style={{ ...est.ghost, width: "100%", marginTop: 14, padding: "11px", borderStyle: "dashed", color: C.agendaInk }}
+          style={{ ...est.ghost, width: "100%", minHeight: 48, marginTop: 14, border: `1px dashed ${C.borda}`, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}
           onClick={abrirNovo}
         >
-          {ags.length > 0 ? "+ montar outro treino" : "+ montar treino do dia"}
+          <Icone nome="mais" tam={18} />
+          {ags.length > 0 ? "Montar outro treino" : "Montar treino do dia"}
         </button>
       )}
 
@@ -413,7 +383,7 @@ export default function PainelDia({ k, dia, agendamentos, salvos, exercicios, se
 
       {agAberto && (
         <ModalTreino
-          titulo={`${data.getDate()} de ${MESES[data.getMonth()]}`}
+          titulo={diaDoMes}
           subtitulo={meta(agAberto)}
           exercicios={exercicios}
           texto={agAberto.texto}

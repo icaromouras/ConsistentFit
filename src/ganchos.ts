@@ -1,6 +1,46 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { hojeIso } from "./dados";
 
+/** Rolagem animada, menos para quem pediu ao aparelho para reduzir movimento. */
+export const rolagemSuave = (): ScrollBehavior =>
+  matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+
+/**
+ * Ao abrir ou fechar algo no meio da página (o painel do dia, um cartão em
+ * edição), leva a rolagem ao que interessa ver. `aberto` diz o que está aberto e
+ * `qual` devolve o elemento a mostrar, com a classe .trazer; só age quando
+ * `aberto` muda, nunca ao montar a tela.
+ *
+ * Devolve uma função para o toque que abre: ela segura o cartão no lugar do botão
+ * tocado, mesmo que outro cartão se feche acima dele. Com `aoAlto`, o que abre vai
+ * para o alto da tela mesmo já cabendo nela: é um painel que ainda vai crescer.
+ */
+export function useAcompanhar(
+  aberto: string | null,
+  qual: (aberto: string | null, antes: string | null) => Element | null,
+  aoAlto = false,
+) {
+  const antes = useRef(aberto);
+  const tocado = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (aberto === antes.current) return;
+    const el = qual(aberto, antes.current);
+    if (el && tocado.current !== null) window.scrollBy(0, el.getBoundingClientRect().top - tocado.current);
+    antes.current = aberto;
+    tocado.current = null;
+    if (!el) return;
+    const { top, height } = el.getBoundingClientRect();
+    el.scrollIntoView({
+      // ao fechar, a página já encolheu de uma vez: animar faria dois movimentos
+      behavior: aberto ? rolagemSuave() : "auto",
+      block: (aberto && aoAlto) || top < 0 || height > window.innerHeight - 90 ? "start" : "nearest",
+    });
+  });
+  return useCallback((botao: Element) => {
+    tocado.current = botao.getBoundingClientRect().top;
+  }, []);
+}
+
 /** A data de hoje, acompanhando a virada do dia com o app aberto ou voltando do segundo plano. */
 export function useHoje(): string {
   const [hoje, setHoje] = useState(hojeIso);

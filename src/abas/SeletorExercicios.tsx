@@ -1,9 +1,9 @@
 import { useState } from "react";
 import type { AreaEx, Exercicio } from "../types";
-import { FONTE } from "../temas";
 import { useTema } from "../tema-ctx";
 import { AREAS, repartirPorSubgrupo, tipoDaArea } from "../areas";
 import { partirSubgrupo } from "../treino-texto";
+import Icone from "../Icone";
 
 interface Props {
   exercicios: Exercicio[];
@@ -17,7 +17,7 @@ interface Props {
 
 /** Sanfona de áreas com os exercícios do catálogo; usada ao agendar e ao montar um treino. */
 export default function SeletorExercicios({ exercicios, onEscolher, noTreino, onRemover }: Props) {
-  const { C, est, cor, tema } = useTema();
+  const { C, est, cor, legivel, tema, pilula } = useTema();
   const [areaAberta, setAreaAberta] = useState<AreaEx | null>(null);
 
   const dentro = (e: Exercicio) => noTreino.has(e.id);
@@ -33,33 +33,24 @@ export default function SeletorExercicios({ exercicios, onEscolher, noTreino, on
         aria-pressed={posto}
         aria-label={`${posto ? "Tirar do treino" : "Adicionar ao treino"}: ${nome}`}
         onClick={(ev) => (posto ? onRemover : onEscolher)(e, ev.currentTarget)}
-        style={{
-          display: "inline-flex", alignItems: "center", gap: 6,
-          padding: "7px 11px", borderRadius: Math.max(3, tema.raioP - 2),
-          border: `1px solid ${posto ? corArea : C.line}`,
-          background: posto ? corArea + "26" : C.panel,
-          color: C.ink, fontFamily: FONTE.sans, fontSize: 13, cursor: "pointer",
-          fontWeight: posto ? 600 : 400,
-        }}
+        style={pilula(posto, corArea)}
       >
-        <span aria-hidden style={{ color: posto ? corArea : C.soft, fontWeight: 700 }}>{posto ? "✓" : "+"}</span>
+        <Icone nome={posto ? "feito" : "mais"} tam={16} traco={posto ? 3 : 2} style={{ color: posto ? legivel(corArea) : C.soft }} />
         {nome}
-        {posto && (
-          <span aria-hidden style={{ color: corArea, fontSize: 15, lineHeight: 1, marginLeft: 1 }}>×</span>
-        )}
+        {posto && <Icone nome="x" tam={16} style={{ color: C.soft }} />}
       </button>
     );
   };
 
   const linhaChips = (itens: Exercicio[], corArea: string) => (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{itens.map((e) => chip(e, corArea))}</div>
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>{itens.map((e) => chip(e, corArea))}</div>
   );
 
   return (
     <div style={{ marginTop: 8, border: `1px solid ${C.line}`, borderRadius: tema.raioP, overflow: "hidden" }}>
       {exercicios.length === 0 && (
-        <p style={{ ...est.eyebrow, fontSize: 10, lineHeight: 1.6, margin: 0, padding: 12 }}>
-          Nenhum exercício cadastrado ainda. Cadastre em Treinos → Exercícios e eles aparecem aqui para montar o treino com um toque.
+        <p style={{ ...est.dica, padding: 12 }}>
+          Nenhum exercício cadastrado ainda. Cadastre em Treinos → Exercícios e eles aparecem aqui, para montar o treino com um toque.
         </p>
       )}
 
@@ -78,25 +69,27 @@ export default function SeletorExercicios({ exercicios, onEscolher, noTreino, on
               aria-expanded={abertaEsta}
               onClick={() => setAreaAberta(abertaEsta ? null : area.id)}
               style={{
-                display: "flex", alignItems: "center", justifyContent: "space-between",
-                width: "100%", padding: "9px 12px", border: "none", cursor: "pointer",
-                background: abertaEsta ? C.deep : "transparent",
-                fontFamily: FONTE.mono, fontSize: 11, letterSpacing: "0.08em",
-                textTransform: "uppercase", color: C.ink,
+                display: "flex", alignItems: "center", gap: 10, width: "100%", minHeight: 50, padding: "8px 12px",
+                border: "none", background: abertaEsta ? C.deep : "transparent", color: C.ink,
+                fontSize: 16, fontWeight: 600, lineHeight: 1.25, textAlign: "left",
               }}
             >
-              <span>{area.rot}</span>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 8, color: C.soft }}>
-                {postos > 0 && <span style={{ color: corArea, fontWeight: 700 }}>{postos} ✓</span>}
-                <span>{itens.length} {abertaEsta ? "−" : "+"}</span>
-              </span>
+              <i style={{ width: 11, height: 11, borderRadius: 3, background: corArea, flexShrink: 0 }} />
+              <span style={{ flex: 1 }}>{area.rot}</span>
+              {postos > 0 && (
+                <span style={{ ...est.num, fontSize: 14, display: "flex", alignItems: "center", gap: 3 }}>
+                  {postos} <Icone nome="feito" tam={16} traco={3} />
+                </span>
+              )}
+              <span style={{ ...est.num, fontSize: 14, fontWeight: 400, color: C.soft }}>{itens.length}</span>
+              <Icone nome="baixo" tam={18} style={{ color: C.soft, transform: abertaEsta ? "rotate(180deg)" : undefined }} />
             </button>
             {abertaEsta && (
-              <div style={{ padding: "8px 10px", display: "flex", flexDirection: "column", gap: 8 }}>
+              <div style={{ padding: "12px 12px 14px", display: "flex", flexDirection: "column", gap: 14 }}>
                 {soltos.length > 0 && linhaChips(soltos, corArea)}
                 {secoes.map((s) => (
                   <div key={s.chave}>
-                    <div style={{ ...est.eyebrow, fontSize: 9, letterSpacing: "0.1em", marginBottom: 5 }}>{s.rot}</div>
+                    <div style={{ ...est.eyebrow, marginBottom: 7 }}>{s.rot}</div>
                     {linhaChips(s.itens, corArea)}
                   </div>
                 ))}
@@ -107,9 +100,7 @@ export default function SeletorExercicios({ exercicios, onEscolher, noTreino, on
       })}
 
       {exercicios.length > 0 && (
-        <p style={{ ...est.eyebrow, fontSize: 9, margin: 0, padding: "7px 12px", lineHeight: 1.5 }}>
-          toque para adicionar — o que já está no treino fica marcado ✓; toque de novo para tirar
-        </p>
+        <p style={{ ...est.dica, padding: "10px 12px" }}>Toque para adicionar. Toque de novo para tirar.</p>
       )}
     </div>
   );

@@ -1,8 +1,10 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import type { Agendamento, Dados, DiaInfo, Exercicio, Tipo, TreinoSalvo } from "../types";
 import { FONTE, MESES, SEM, fundoTipos } from "../temas";
 import { useTema } from "../tema-ctx";
 import { agendadosNoDia, iso, treinou } from "../dados";
+import { useAcompanhar } from "../ganchos";
+import Icone from "../Icone";
 import PainelDia from "./PainelDia";
 import ResumoMes from "./ResumoMes";
 
@@ -24,7 +26,11 @@ interface Props {
 }
 
 export default function Mes({ dados, cursor, navegar, sel, setSel, setDia, addAg, upAg, delAg, addSalvo, upEx, addFoto, totais, hojeIso }: Props) {
-  const { C, est, tema, tipos } = useTema();
+  const { C, est, tema, tipos, sobre } = useTema();
+
+  // o painel abre abaixo do calendário; sem isso, em telas baixas nem se percebe que abriu
+  const painelRef = useRef<HTMLDivElement>(null);
+  useAcompanhar(sel, (k) => (k ? painelRef.current : null));
 
   const coresDoDia = (v?: DiaInfo): string[] => (v ? tipos.filter((t) => v[t.id]).map((t) => t.cor) : []);
 
@@ -51,18 +57,17 @@ export default function Mes({ dados, cursor, navegar, sel, setSel, setDia, addAg
 
   return (
     <>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
-        <button style={est.nav} onClick={() => navegar(-1)} aria-label="Mês anterior">‹</button>
-        <div style={{ textAlign: "center" }}>
-          <div style={{ fontSize: 19, fontWeight: 700, letterSpacing: "-0.02em" }}>{MESES[cursor.m]}</div>
-          <div style={est.eyebrow}>{cursor.y}</div>
-        </div>
-        <button style={est.nav} onClick={() => navegar(1)} aria-label="Próximo mês">›</button>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+        <button style={est.nav} onClick={() => navegar(-1)} aria-label="Mês anterior"><Icone nome="esquerda" /></button>
+        <h2 style={{ ...est.titulo, fontSize: 21 }}>
+          {MESES[cursor.m]} <span style={{ color: C.soft, fontWeight: 400 }}>{cursor.y}</span>
+        </h2>
+        <button style={est.nav} onClick={() => navegar(1)} aria-label="Próximo mês"><Icone nome="direita" /></button>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 6, marginBottom: 6 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 6, marginBottom: 4 }}>
         {SEM.map((d, i) => (
-          <div key={i} style={{ ...est.eyebrow, textAlign: "center", fontSize: 10 }}>{d}</div>
+          <div key={i} style={{ ...est.eyebrow, textAlign: "center" }}>{d}</div>
         ))}
       </div>
 
@@ -73,6 +78,7 @@ export default function Mes({ dados, cursor, navegar, sel, setSel, setDia, addAg
           const v = dados.dias[k];
           const cores = coresDoDia(v);
           const marcado = cores.length > 0;
+          const texto = marcado ? sobre(cores) : { color: C.ink };
           const agendado = agendaDoMes[k];
           const ehHoje = k === hojeIso;
           return (
@@ -90,84 +96,97 @@ export default function Mes({ dados, cursor, navegar, sel, setSel, setDia, addAg
               aria-current={ehHoje ? "date" : undefined}
               aria-expanded={sel === k}
               style={{
-                position: "relative", aspectRatio: "1", overflow: "hidden",
-                border: sel === k ? `2px solid ${C.ink}` : ehHoje ? `1.5px dashed ${C.soft}` : `1px solid ${C.line}`,
-                borderRadius: tema.raioP,
+                position: "relative", overflow: "hidden", display: "grid", placeItems: "center", padding: 0,
+                border: marcado ? "none" : `1px solid ${C.line}`, borderRadius: tema.raioP,
+                // o anel do dia aberto fica solto da célula: aparece igual sobre qualquer cor
+                boxShadow: sel === k ? `0 0 0 2px ${C.paper}, 0 0 0 4px ${C.ink}` : "none",
                 background: marcado ? fundoTipos(cores) : agendado ? C.agenda : C.panel,
-                color: marcado ? C.onDark : C.ink,
-                textShadow: marcado ? "0 1px 2px rgba(0,0,0,0.3)" : "none",
-                fontFamily: FONTE.mono, fontSize: 14, fontWeight: marcado ? 600 : 400,
-                cursor: "pointer", padding: 0,
+                fontFamily: FONTE.mono, fontSize: 16, lineHeight: 1, fontWeight: marcado || ehHoje ? 600 : 400,
+                ...texto,
               }}
             >
-              {d}
+              {/* hoje, com o número num círculo cheio, como no calendário do celular */}
+              <span
+                style={ehHoje ? {
+                  display: "grid", placeItems: "center", width: 30, height: 30,
+                  borderRadius: Math.min(15, tema.raioP + 5), background: C.ink, color: C.onDark, textShadow: "none",
+                } : undefined}
+              >
+                {d}
+              </span>
               {agendado && (
-                <span aria-hidden style={{
-                  position: "absolute", top: 0, right: 0, width: 0, height: 0,
-                  borderTop: `9px solid ${marcado ? C.onDark : C.agendaInk}`,
-                  borderLeft: "9px solid transparent",
-                }} />
+                <i aria-hidden style={{ position: "absolute", top: 0, right: 0, borderTop: `11px solid ${marcado ? texto.color : C.agendaInk}`, borderLeft: "11px solid transparent" }} />
               )}
               {v && (v.nota || "").trim() && (
-                <span style={{ position: "absolute", bottom: 5, left: "50%", transform: "translateX(-50%)", width: 4, height: 4, borderRadius: "50%", background: marcado ? C.onDark : C.soft }} />
+                <i aria-hidden style={{ position: "absolute", bottom: 4, left: "calc(50% - 2.5px)", width: 5, height: 5, borderRadius: "50%", background: marcado ? texto.color : C.soft }} />
               )}
             </button>
           );
         })}
       </div>
 
-      <div style={{ display: "flex", gap: 12, marginTop: 10, flexWrap: "wrap", justifyContent: "center" }}>
-        <span style={{ ...est.eyebrow, fontSize: 9, display: "flex", alignItems: "center", gap: 5 }}>
-          <i style={{ width: 9, height: 9, borderRadius: 2, background: C.agenda, border: `1px solid ${C.agendaInk}`, display: "inline-block" }} /> treino do dia
+      <div style={{ ...est.dica, fontSize: 13, display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "4px 14px", marginTop: 12 }}>
+        <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <i style={{ position: "relative", width: 13, height: 13, borderRadius: 3, overflow: "hidden", background: C.agenda, border: `1px solid ${C.line}` }}>
+            <i style={{ position: "absolute", top: 0, right: 0, borderTop: `7px solid ${C.agendaInk}`, borderLeft: "7px solid transparent" }} />
+          </i>
+          treino do dia
         </span>
         {tipos.map((t) => (
-          <span key={t.id} style={{ ...est.eyebrow, fontSize: 9, display: "flex", alignItems: "center", gap: 5 }}>
-            <i style={{ width: 9, height: 9, borderRadius: 2, background: t.cor, display: "inline-block" }} /> {t.rot.toLowerCase()}
+          <span key={t.id} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <i style={{ width: 12, height: 12, borderRadius: 3, background: t.cor }} /> {t.rot.toLowerCase()}
           </span>
         ))}
       </div>
 
       {!sel && Object.keys(dados.dias).length === 0 && dados.agendamentos.length === 0 && (
-        <p style={{ ...est.eyebrow, textAlign: "center", marginTop: 16, lineHeight: 1.8 }}>
-          toque num dia para marcar o que treinou
+        <p style={{ ...est.dica, fontSize: 15, textAlign: "center", marginTop: 18 }}>
+          Toque num dia para marcar o que treinou
           <br />
-          ou montar o treino do dia
+          ou montar o treino do dia.
         </p>
       )}
 
-      {sel && (
-        <PainelDia
-          key={sel}
-          k={sel}
-          dia={selVal}
-          agendamentos={dados.agendamentos}
-          salvos={dados.salvos}
-          exercicios={dados.exercicios}
-          setDia={setDia}
-          addAg={addAg}
-          upAg={upAg}
-          delAg={delAg}
-          addSalvo={addSalvo}
-          upEx={upEx}
-          addFoto={addFoto}
-        />
-      )}
+      <div ref={painelRef} className="trazer">
+        {sel && (
+          <PainelDia
+            key={sel}
+            k={sel}
+            dia={selVal}
+            agendamentos={dados.agendamentos}
+            salvos={dados.salvos}
+            exercicios={dados.exercicios}
+            setDia={setDia}
+            addAg={addAg}
+            upAg={upAg}
+            delAg={delAg}
+            addSalvo={addSalvo}
+            upEx={upEx}
+            addFoto={addFoto}
+          />
+        )}
+      </div>
 
       <ResumoMes dados={dados} y={cursor.y} m={cursor.m} hojeIso={hojeIso} />
 
-      <div style={{ ...est.card, marginTop: 10, padding: "12px 16px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-        <div style={{ ...est.eyebrow, fontSize: 10 }}>acumulado de {cursor.y}</div>
-        <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
+      <div style={{ ...est.card, marginTop: 12, padding: "12px 16px" }}>
+        <p style={{ margin: 0, display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, fontSize: 16 }}>
+          Acumulado de {cursor.y}
+          <span style={{ whiteSpace: "nowrap" }}><span style={{ ...est.num, fontSize: 20 }}>{totais.dias}</span> {totais.dias === 1 ? "dia" : "dias"}</span>
+        </p>
+        <p style={{ ...est.dica, display: "flex", flexWrap: "wrap", gap: "2px 16px", marginTop: 4 }}>
           {tipos.map((t) => (
-            <span key={t.id} style={{ ...est.num, fontSize: 13, display: "flex", alignItems: "center", gap: 4 }}>
-              <i style={{ width: 8, height: 8, borderRadius: 2, background: t.cor, display: "inline-block" }} />
-              {totais[t.id as Tipo]}
+            <span key={t.id} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <i style={{ width: 10, height: 10, borderRadius: 3, background: t.cor }} />
+              {t.rot} <span style={{ ...est.num, color: C.ink }}>{totais[t.id as Tipo]}</span>
             </span>
           ))}
-          <span style={{ ...est.num, fontSize: 18 }}>{totais.dias}</span>
-          <span style={{ ...est.eyebrow, fontSize: 9 }}>dias</span>
-        </div>
+        </p>
       </div>
+
+      <p style={{ ...est.dica, fontSize: 13, textAlign: "center", marginTop: 14 }}>
+        Um só tipo já conta como dia treinado.
+      </p>
     </>
   );
 }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Exercicio } from "../types";
-import { FONTE, diaMes } from "../temas";
+import { diaMes } from "../temas";
 import { useTema } from "../tema-ctx";
 import { areaDaLinha, rotuloArea, tipoDaArea } from "../areas";
 import {
@@ -8,6 +8,7 @@ import {
   partesDaLinha, partirSubgrupo, progresso,
 } from "../treino-texto";
 import { useAoSair } from "../ganchos";
+import Icone from "../Icone";
 import FotosExercicio from "./FotosExercicio";
 
 interface Props {
@@ -38,7 +39,7 @@ export default function ModalTreino({
   titulo, subtitulo, texto, exercicios = [], onChange, onFechar,
   feitos, onFeitos, onCarga, upEx, addFoto, diaFeitos,
 }: Props) {
-  const { C, est, tema, cor } = useTema();
+  const { C, est, tema, cor, primario } = useTema();
   const [editando, setEditando] = useState(!texto.trim());
   const [detalheId, setDetalheId] = useState<string | null>(null);
   const [cargaEdit, setCargaEdit] = useState<{ id: string; valor: string } | null>(null);
@@ -98,6 +99,16 @@ export default function ModalTreino({
     if (ini && Math.hypot(e.clientX - ini.x, e.clientY - ini.y) > TOLERANCIA_PX) cancelarSegurar();
   };
 
+  /** Segurar o dedo abre a execução; as propriedades vão em cada pedaço do exercício que responde a isso. */
+  const segurar = (ex: Exercicio | undefined): React.HTMLAttributes<HTMLElement> => ex ? {
+    onPointerDown: (e) => iniciarSegurar(e, ex),
+    onPointerMove: moverSegurar,
+    onPointerUp: cancelarSegurar,
+    onPointerLeave: cancelarSegurar,
+    onPointerCancel: cancelarSegurar,
+    onContextMenu: (e) => e.preventDefault(),
+  } : {};
+
   const acharExercicio = useMemo(() => indiceDoCatalogo(exercicios), [exercicios]);
 
   const alternarFeito = (nome: string) => {
@@ -136,30 +147,65 @@ export default function ModalTreino({
   const linhas = texto.split("\n");
   const subgrupos = anunciosDeSubgrupo(linhas);
   const conta = progresso(texto, feitos ?? []);
-  /** tem algo para ver ao segurar: observação escrita ou foto da execução */
+  /** tem algo para ver na execução: observação escrita ou foto */
   const temDetalhe = (ex: Exercicio | undefined) => !!ex?.obs?.trim() || !!ex?.fotos?.length;
-  const temAlgumDetalhe = !editando && linhas.some(
-    (l) => ehItem(l) && temDetalhe(acharExercicio(partesDaLinha(l).nome))
-  );
+  const temCadastrado = linhas.some((l) => ehItem(l) && acharExercicio(partesDaLinha(l).nome));
+
+  const peso = (ex: Exercicio, visivel: string) =>
+    cargaEdit?.id === ex.id ? (
+      <span style={{ display: "flex", flex: "1 1 170px", gap: 8 }}>
+        <input
+          value={cargaEdit.valor}
+          autoFocus
+          onChange={(e) => setCargaEdit({ id: ex.id, valor: e.target.value })}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") confirmarCarga();
+            if (e.key === "Escape") { e.stopPropagation(); setCargaEdit(null); }
+          }}
+          placeholder="ex: 20 kg"
+          aria-label={`Peso de ${visivel}`}
+          style={{ ...est.input, minHeight: 44, minWidth: 0 }}
+        />
+        <button style={{ ...primario(), minHeight: 44 }} onClick={confirmarCarga}>ok</button>
+      </span>
+    ) : (
+      <button
+        className="toque"
+        onClick={() => abrirCarga(ex)}
+        aria-label={ex.carga ? `Mudar o peso de ${visivel}` : `Anotar o peso de ${visivel}`}
+        style={{
+          "--folga": "-6px -10px", display: "flex", alignItems: "center", gap: 6, minHeight: 32, maxWidth: "100%", marginLeft: "auto",
+          padding: "4px 10px", borderRadius: Math.max(3, tema.raioP - 2), textAlign: "left",
+          border: `1px ${ex.carga ? "solid" : "dashed"} ${C.borda}`, background: "transparent", color: C.ink,
+          fontSize: 14, lineHeight: 1.3,
+        } as React.CSSProperties}
+      >
+        {ex.carga ? (
+          <>
+            <span style={{ ...est.num, overflowWrap: "anywhere" }}>{ex.carga}</span>
+            {ex.cargaEm && <span style={{ color: C.soft, fontSize: 13, whiteSpace: "nowrap" }}>{diaMes(ex.cargaEm)}</span>}
+          </>
+        ) : (
+          <><Icone nome="mais" tam={15} />peso</>
+        )}
+      </button>
+    );
 
   const visualizacao = (
-    <div style={{ flex: 1, minHeight: 0, overflowY: "auto", background: C.panel, border: `1px solid ${C.line}`, borderRadius: tema.raioP + 2, padding: "6px 16px 16px" }}>
+    <>
       {linhas.map((linha, i) => {
         const t = linha.trim();
         if (!t) return <div key={i} style={{ height: 8 }} />;
 
         const area = areaDaLinha(linha);
         if (area || ehLinhaCabecalho(linha)) {
-          const tipoArea = area ? tipoDaArea(area.id) : null;
-          const corArea = area ? (tipoArea ? cor(tipoArea) : C.soft) : C.soft;
+          const tipoArea = area && tipoDaArea(area.id);
           return (
-            <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, margin: "18px 0 8px" }}>
-              <i style={{ width: 10, height: 10, borderRadius: 3, background: corArea, display: "inline-block", flexShrink: 0 }} />
-              <span style={{ fontFamily: FONTE.mono, fontSize: 12, fontWeight: 600, letterSpacing: "0.12em", textTransform: "uppercase", color: C.ink }}>
-                {area ? area.rot : t}
-              </span>
-              <span style={{ flex: 1, borderTop: `1px solid ${C.line}` }} />
-            </div>
+            <h3 key={i} style={{ ...est.eyebrow, fontSize: 14, fontWeight: 600, color: C.ink, display: "flex", alignItems: "center", gap: 8, margin: "20px 0 4px" }}>
+              <i style={{ width: 12, height: 12, borderRadius: 3, background: tipoArea ? cor(tipoArea) : C.soft, flexShrink: 0 }} />
+              {area ? area.rot : t}
+              <i style={{ flex: 1, borderTop: `1px solid ${C.line}` }} />
+            </h3>
           );
         }
 
@@ -172,128 +218,101 @@ export default function ModalTreino({
           const visivel = partirSubgrupo(nome).nome;
           const ex = acharExercicio(nome);
           const feito = marcados.has(chaveNome(nome));
-          const editandoCarga = !!ex && cargaEdit?.id === ex.id;
-          const anuncio = subgrupos[i];
+          const alternar = marcavel ? () => alternarFeito(nome) : undefined;
+          const parado: React.CSSProperties = ex
+            ? { userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", touchAction: "pan-y" }
+            : {};
           return (
-            <div key={i} style={{ padding: "7px 0", borderBottom: `1px solid ${C.deep}` }}>
-              {anuncio && (
-                <div style={{ ...est.eyebrow, fontSize: 9.5, letterSpacing: "0.12em", margin: "4px 0 6px", color: C.soft }}>
-                  {anuncio}
-                </div>
-              )}
-              <div
-                style={{
-                  display: "flex", alignItems: "baseline", gap: 10,
-                  ...(ex && {
-                    userSelect: "none" as const,
-                    WebkitUserSelect: "none" as const,
-                    WebkitTouchCallout: "none",
-                    touchAction: "pan-y" as const,
-                  }),
-                }}
-                {...(ex && {
-                  onPointerDown: (e: React.PointerEvent) => iniciarSegurar(e, ex),
-                  onPointerMove: moverSegurar,
-                  onPointerUp: cancelarSegurar,
-                  onPointerLeave: cancelarSegurar,
-                  onPointerCancel: cancelarSegurar,
-                  onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
-                })}
-              >
+            <div key={i} style={{ padding: "10px 0", borderBottom: `1px solid ${C.deep}` }}>
+              {subgrupos[i] && <div style={{ ...est.eyebrow, margin: "4px 0 8px" }}>{subgrupos[i]}</div>}
+              <div style={{ display: "flex", gap: 12 }}>
                 {marcavel && (
                   <button
-                    onClick={() => alternarFeito(nome)}
+                    className="toque"
+                    onClick={alternar}
+                    {...segurar(ex)}
                     aria-pressed={feito}
                     aria-label={`${feito ? "Desmarcar" : "Marcar como feito"}: ${visivel}`}
                     style={{
-                      flexShrink: 0, width: 24, height: 24, alignSelf: "center", cursor: "pointer",
-                      borderRadius: Math.max(4, tema.raioP - 3),
-                      border: `1.5px solid ${feito ? C.ink : C.line}`,
-                      background: feito ? C.ink : "transparent",
-                      color: C.paper, fontSize: 14, lineHeight: 1,
-                      display: "flex", alignItems: "center", justifyContent: "center", padding: 0,
-                    }}
+                      // a margem esquerda inteira do exercício marca, não só o quadradinho
+                      "--folga": "-10px -12px -34px -16px", ...parado,
+                      flexShrink: 0, width: 28, height: 28, padding: 0, marginTop: -1,
+                      // no máximo 8: mais que isso parece botão de rádio, que só deixa escolher um
+                      borderRadius: Math.min(8, Math.max(4, tema.raioP - 2)), border: `2px solid ${feito ? C.ink : C.borda}`,
+                      background: feito ? C.ink : "transparent", color: C.onDark, display: "grid", placeItems: "center",
+                    } as React.CSSProperties}
                   >
-                    {feito ? "✓" : ""}
+                    {feito && <Icone nome="feito" tam={19} traco={3} />}
                   </button>
                 )}
 
-                {/* séries compridas descem para baixo do nome, em vez de espremê-lo */}
-                <span style={{ flex: 1, minWidth: 0, display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 10 }}>
-                <span
-                  onClick={marcavel ? () => alternarFeito(nome) : undefined}
-                  style={{
-                    flex: "1 1 55%", minWidth: 0, overflowWrap: "anywhere", fontSize: 15, lineHeight: 1.45,
-                    color: feito ? C.soft : C.ink,
-                    textDecoration: feito ? "line-through" : "none",
-                    cursor: marcavel ? "pointer" : ex ? "pointer" : "default",
-                  }}
-                >
-                  {visivel}
-                  {temDetalhe(ex) && (
-                    <span aria-hidden style={{ ...est.num, fontSize: 10, color: C.soft, marginLeft: 6, border: `1px solid ${C.line}`, borderRadius: "50%", width: 15, height: 15, display: "inline-flex", alignItems: "center", justifyContent: "center", verticalAlign: "2px" }}>
-                      i
-                    </span>
-                  )}
-                </span>
-
-                {det && (
-                  <span style={{ ...est.num, fontSize: 13, lineHeight: 1.45, color: C.soft, overflowWrap: "anywhere" }}>{det}</span>
-                )}
-                </span>
-              </div>
-
-              {ex && onCarga && (
-                <div style={{ marginLeft: marcavel ? 34 : 0, marginTop: 3 }}>
-                  {editandoCarga ? (
-                    <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                      <input
-                        value={cargaEdit.valor}
-                        autoFocus
-                        onChange={(e) => setCargaEdit({ id: ex.id, valor: e.target.value })}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") confirmarCarga();
-                          if (e.key === "Escape") { e.stopPropagation(); setCargaEdit(null); }
-                        }}
-                        placeholder="ex: 20 kg, placa 5"
-                        aria-label={`Peso de ${visivel}`}
-                        style={{ ...est.input, padding: "7px 9px", fontSize: 14, maxWidth: 200 }}
-                      />
-                      <button style={{ ...est.ghost, padding: "7px 11px", color: C.ink, borderColor: C.ink }} onClick={confirmarCarga}>
-                        ok
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={() => abrirCarga(ex)}
-                      aria-label={ex.carga ? `Mudar o peso de ${visivel}` : `Anotar o peso de ${visivel}`}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+                    <span
+                      onClick={alternar}
+                      {...segurar(ex)}
                       style={{
-                        ...est.num, fontSize: 11, cursor: "pointer",
-                        padding: "3px 8px", borderRadius: Math.max(3, tema.raioP - 3),
-                        border: `1px ${ex.carga ? "solid" : "dashed"} ${C.line}`,
-                        background: "transparent", color: ex.carga ? C.ink : C.soft,
+                        ...parado, flex: 1, minWidth: 0, overflowWrap: "anywhere", fontSize: 17, lineHeight: 1.4,
+                        color: feito ? C.soft : C.ink, textDecoration: feito ? "line-through" : "none",
+                        cursor: marcavel ? "pointer" : "default",
                       }}
                     >
-                      {ex.carga ? ex.carga : "+ peso"}
-                      {ex.carga && ex.cargaEm && (
-                        <span style={{ color: C.soft, marginLeft: 6 }}>{diaMes(ex.cargaEm)}</span>
+                      {visivel}
+                    </span>
+                    {ex && temDetalhe(ex) && (
+                      <button
+                        className="toque"
+                        onClick={() => setDetalheId(ex.id)}
+                        aria-label={`Como executar: ${visivel}`}
+                        style={{ "--folga": "-10px", flexShrink: 0, padding: 0, border: "none", background: "transparent", color: C.soft } as React.CSSProperties}
+                      >
+                        <Icone nome="info" tam={24} />
+                      </button>
+                    )}
+                  </div>
+
+                  {(det || (ex && onCarga)) && (
+                    // séries compridas e o peso em edição descem para a linha de baixo, em vez de se espremer
+                    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 12px", marginTop: 4 }}>
+                      {det && (
+                        <span onClick={alternar} {...segurar(ex)} style={{ ...est.num, ...parado, minWidth: 0, fontSize: 15, lineHeight: 1.45, color: feito ? C.soft : C.ink, overflowWrap: "anywhere", cursor: marcavel ? "pointer" : "default" }}>
+                          {det}
+                        </span>
                       )}
-                    </button>
+                      {ex && onCarga && peso(ex, visivel)}
+                    </div>
                   )}
                 </div>
-              )}
+              </div>
             </div>
           );
         }
 
         return (
-          <p key={i} style={{ margin: "6px 0", fontSize: 15, lineHeight: 1.55, color: C.ink }}>
+          <p key={i} style={{ margin: "8px 0", fontSize: 17, lineHeight: 1.5, color: C.ink }}>
             {linha}
           </p>
         );
       })}
-    </div>
+
+      {temCadastrado && (
+        <p style={{ ...est.dica, marginTop: 18 }}>
+          Segure o dedo num exercício para ver ou fotografar a execução.
+        </p>
+      )}
+      {marcavel && conta.feitos > 0 && (
+        <button onClick={desmarcarTudo} style={{ ...est.ghost, width: "100%", marginTop: 14 }}>
+          Desmarcar tudo
+        </button>
+      )}
+    </>
   );
+
+  // conteúdo centralizado também quando a tela é larga; as margens respeitam o recorte do aparelho
+  const faixa: React.CSSProperties = {
+    width: "100%", maxWidth: 620, margin: "0 auto",
+    paddingLeft: "max(16px, env(safe-area-inset-left))", paddingRight: "max(16px, env(safe-area-inset-right))",
+  };
 
   return (
     <div
@@ -301,109 +320,58 @@ export default function ModalTreino({
       aria-modal="true"
       aria-label={`Treino de ${titulo}`}
       onPointerDownCapture={() => { segurou.current = false; }}
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 50,
-        background: C.paper,
-        display: "flex",
-        flexDirection: "column",
-        // respeita o recorte da tela (notch e barra inferior)
-        padding: "max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left))",
-      }}
+      style={{ position: "fixed", inset: 0, zIndex: 50, background: C.panel, color: C.ink, display: "flex", flexDirection: "column" }}
     >
-      <div style={{ maxWidth: 620, width: "100%", margin: "0 auto", display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
-        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10, marginBottom: 14 }}>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: "-0.02em", color: C.ink }}>{titulo}</div>
-            {subtitulo && <div style={{ marginTop: 4 }}>{subtitulo}</div>}
-          </div>
-          <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
-            <button
-              onClick={() => { guardarCargaDigitada(); setCargaEdit(null); setEditando((e) => !e); }}
-              aria-pressed={editando}
-              style={{ ...est.ghost, padding: "10px 12px", fontSize: 11 }}
-            >
-              {editando ? "ver" : "editar"}
-            </button>
-            <button
-              onClick={onFechar}
-              aria-label="Fechar"
-              style={{
-                padding: "10px 16px",
-                borderRadius: tema.raioP,
-                border: "none",
-                background: C.ink,
-                color: C.paper,
-                fontFamily: FONTE.mono,
-                fontSize: 12,
-                letterSpacing: "0.08em",
-                textTransform: "uppercase",
-                cursor: "pointer",
-              }}
-            >
-              Fechar
-            </button>
-          </div>
-        </div>
-
-        {/* barra de progresso do treino: quanto já foi feito */}
-        {marcavel && !editando && conta.total > 0 && (
-          // minHeight reserva o espaço do botão "limpar": sem isso a lista pula ao marcar o primeiro
-          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10, minHeight: 30 }}>
-            <div style={{ flex: 1, height: 6, borderRadius: 3, background: C.deep, overflow: "hidden" }}>
-              <div
-                style={{
-                  width: `${(conta.feitos / conta.total) * 100}%`, height: "100%",
-                  background: C.ink, borderRadius: 3, transition: "width 140ms ease-out",
-                }}
-              />
+      <div style={{ background: C.paper, borderBottom: `1px solid ${C.line}`, paddingTop: "max(12px, env(safe-area-inset-top))", paddingBottom: 12 }}>
+        <div style={faixa}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+            <div style={{ minWidth: 0 }}>
+              <h2 style={{ ...est.titulo, fontSize: 20, lineHeight: 1.2, overflowWrap: "anywhere" }}>{titulo}</h2>
+              {subtitulo && <div style={{ ...est.dica, fontSize: 13, marginTop: 3 }}>{subtitulo}</div>}
             </div>
-            <span style={{ ...est.num, fontSize: 11, color: C.soft, flexShrink: 0 }}>
-              {conta.feitos}/{conta.total} feitos{diaFeitos ? ` ${diaFeitos}` : ""}
-            </span>
-            {conta.feitos > 0 && (
+            <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
               <button
-                onClick={desmarcarTudo}
-                style={{ ...est.ghost, padding: "5px 9px", fontSize: 9 }}
+                onClick={() => { guardarCargaDigitada(); setCargaEdit(null); setEditando((e) => !e); }}
+                aria-pressed={editando}
+                style={est.ghost}
               >
-                limpar
+                {editando ? "Ver" : "Editar"}
               </button>
-            )}
+              <button onClick={onFechar} style={{ ...primario(), minHeight: 44, fontSize: 15 }}>Fechar</button>
+            </div>
           </div>
-        )}
 
-        {editando ? (
+          {/* quanto do treino já foi feito */}
+          {marcavel && !editando && conta.total > 0 && (
+            <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 10 }}>
+              <div style={{ flex: 1, height: 8, borderRadius: 4, background: C.deep, overflow: "hidden" }}>
+                <div style={{ width: `${(conta.feitos / conta.total) * 100}%`, height: "100%", background: C.ink, borderRadius: 4, transition: "width 140ms ease-out" }} />
+              </div>
+              <span role="status" style={{ ...est.dica, color: C.ink, flexShrink: 0 }}>
+                {conta.feitos} de {conta.total} feitos{diaFeitos ? ` ${diaFeitos}` : ""}
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {editando ? (
+        <div style={{ ...faixa, flex: 1, minHeight: 0, display: "flex", flexDirection: "column", paddingTop: 12, paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}>
           <textarea
             value={texto}
             onChange={(e) => onChange(e.target.value)}
             autoFocus={!texto.trim()}
             placeholder="Descreva o treino"
-            style={{
-              ...est.area,
-              flex: 1,
-              minHeight: 0,
-              resize: "none",
-              // 16px evita o zoom automático do iOS ao focar o campo
-              fontSize: 16,
-              lineHeight: 1.7,
-              padding: 16,
-            }}
+            aria-label="Texto do treino"
+            style={{ ...est.area, flex: 1, minHeight: 0, resize: "none", background: C.paper, lineHeight: 1.7, padding: 14 }}
           />
-        ) : (
-          visualizacao
-        )}
-
-        <p style={{ ...est.eyebrow, fontSize: 9, textAlign: "center", margin: "10px 0 0", lineHeight: 1.6 }}>
-          {editando
-            ? "o que você escrever aqui é salvo automaticamente"
-            : [
-                // marcar é auto-explicativo pela caixinha; a dica cobre o que não é óbvio
-                onCarga ? "toque no peso para anotar a carga" : null,
-                temAlgumDetalhe ? "segure um exercício com ⓘ para ver como executar" : null,
-              ].filter(Boolean).join(" · ") || "toque em editar para alterar o treino"}
-        </p>
-      </div>
+          <p style={{ ...est.dica, marginTop: 8 }}>O que você escreve aqui é salvo na hora.</p>
+        </div>
+      ) : (
+        <div style={{ flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain" }}>
+          <div style={{ ...faixa, paddingBottom: "max(24px, calc(env(safe-area-inset-bottom) + 12px))" }}>{visualizacao}</div>
+        </div>
+      )}
 
       {detalhe && (
         <div
@@ -411,66 +379,58 @@ export default function ModalTreino({
           // sem conferir, fecharia a ficha que acabou de abrir
           onClick={(e) => { if (e.target === e.currentTarget && !segurou.current) setDetalheId(null); }}
           style={{
-            position: "absolute", inset: 0, zIndex: 10,
-            background: "rgba(0,0,0,0.45)",
+            position: "absolute", inset: 0, zIndex: 10, background: "rgba(0,0,0,0.5)",
             display: "flex", alignItems: "flex-end", justifyContent: "center",
           }}
         >
           <div
             role="dialog"
+            aria-modal="true"
             aria-label={`Execução de ${partirSubgrupo(detalhe.nome).nome}`}
             style={{
-              width: "100%", maxWidth: 620, background: C.panel,
-              maxHeight: "88%", overflowY: "auto", overscrollBehavior: "contain",
-              borderRadius: `${tema.raio + 4}px ${tema.raio + 4}px 0 0`,
-              border: `1px solid ${C.line}`, borderBottom: "none",
-              padding: `18px 20px max(20px, env(safe-area-inset-bottom))`,
-              boxShadow: "0 -8px 30px rgba(0,0,0,0.25)",
+              width: "100%", maxWidth: 620, maxHeight: "88%", background: C.panel, display: "flex", flexDirection: "column",
+              borderRadius: `${tema.raio + 4}px ${tema.raio + 4}px 0 0`, boxShadow: "0 -8px 30px rgba(0,0,0,0.25)",
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-              <i style={{ width: 10, height: 10, borderRadius: 3, flexShrink: 0, display: "inline-block", background: tipoDaArea(detalhe.area) ? cor(tipoDaArea(detalhe.area)!) : C.soft }} />
-              <span style={{ ...est.eyebrow, fontSize: 10 }}>
+            <div style={{ overflowY: "auto", overscrollBehavior: "contain", padding: "18px 18px 4px" }}>
+              <p style={{ ...est.dica, display: "flex", alignItems: "center", gap: 8 }}>
+                <i style={{ width: 12, height: 12, borderRadius: 3, flexShrink: 0, background: tipoDaArea(detalhe.area) ? cor(tipoDaArea(detalhe.area)!) : C.soft }} />
                 {rotuloArea(detalhe.area)}
                 {partirSubgrupo(detalhe.nome).grupo && ` · ${partirSubgrupo(detalhe.nome).grupo}`}
-              </span>
-            </div>
-            <div style={{ fontSize: 19, fontWeight: 700, letterSpacing: "-0.02em", color: C.ink, marginBottom: 10 }}>
-              {partirSubgrupo(detalhe.nome).nome}
-            </div>
-
-            {detalhe.carga && (
-              <div style={{ ...est.num, fontSize: 14, color: C.ink, marginBottom: 10 }}>
-                Última carga: {detalhe.carga}
-                {detalhe.cargaEm && <span style={{ color: C.soft }}> · {diaMes(detalhe.cargaEm)}</span>}
-              </div>
-            )}
-
-            {detalhe.obs?.trim() ? (
-              <p style={{ margin: 0, fontSize: 15, lineHeight: 1.65, color: C.ink, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{detalhe.obs}</p>
-            ) : (
-              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: C.soft }}>
-                {detalhe.fotos?.length
-                  ? "Sem observação escrita — a foto abaixo é o lembrete."
-                  : fotosNaFicha
-                    ? "Sem observação de execução. Guarde uma foto aqui mesmo, ou escreva a observação em Treinos → Exercícios."
-                    : "Sem observação de execução. Você pode escrever uma em Treinos → Exercícios."}
               </p>
-            )}
+              <h3 style={{ ...est.titulo, fontSize: 21, margin: "4px 0 8px" }}>{partirSubgrupo(detalhe.nome).nome}</h3>
 
-            {/* a foto entra aqui mesmo: é na frente do aparelho que dá vontade de registrar o ajuste */}
-            {fotosNaFicha && (
-              <div style={{ marginTop: 14 }}>
-                <FotosExercicio ex={detalhe} addFoto={addFoto!} upEx={upEx!} lado={88} />
-              </div>
-            )}
+              {detalhe.carga && (
+                <p style={{ margin: "0 0 10px", fontSize: 16 }}>
+                  Último peso: <span style={est.num}>{detalhe.carga}</span>
+                  {detalhe.cargaEm && <span style={{ color: C.soft }}> em {diaMes(detalhe.cargaEm)}</span>}
+                </p>
+              )}
 
-            <button
-              onClick={() => setDetalheId(null)}
-              style={{ ...est.ghost, width: "100%", marginTop: 16, padding: "11px" }}
-            >
-              fechar
-            </button>
+              {detalhe.obs?.trim() ? (
+                <p style={{ margin: 0, fontSize: 17, lineHeight: 1.55, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{detalhe.obs}</p>
+              ) : (
+                <p style={{ ...est.dica, fontSize: 15 }}>
+                  {detalhe.fotos?.length
+                    ? "Sem observação escrita: a foto abaixo é o lembrete."
+                    : fotosNaFicha
+                      ? "Sem observação de execução. Guarde uma foto aqui mesmo, ou escreva em Treinos → Exercícios."
+                      : "Sem observação de execução. Você pode escrever uma em Treinos → Exercícios."}
+                </p>
+              )}
+
+              {/* a foto entra aqui mesmo: é na frente do aparelho que dá vontade de registrar o ajuste */}
+              {fotosNaFicha && (
+                <div style={{ marginTop: 16 }}>
+                  <FotosExercicio ex={detalhe} addFoto={addFoto!} upEx={upEx!} lado={96} />
+                </div>
+              )}
+            </div>
+
+            {/* fora da parte que rola: com texto comprido, fechar continua à mão */}
+            <div style={{ padding: "12px 18px max(16px, env(safe-area-inset-bottom))" }}>
+              <button onClick={() => setDetalheId(null)} style={{ ...est.ghost, width: "100%", minHeight: 48 }}>Fechar</button>
+            </div>
           </div>
         </div>
       )}

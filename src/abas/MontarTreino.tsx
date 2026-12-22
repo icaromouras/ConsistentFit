@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { Exercicio, TreinoSalvo } from "../types";
-import { FONTE, fundoTipos } from "../temas";
+import { fundoTipos } from "../temas";
 import { useTema } from "../tema-ctx";
 import { GRUPOS } from "../categorias";
 import { inserirNoTexto } from "../areas";
@@ -10,6 +10,7 @@ import {
 } from "../montagem";
 import { ehItem, ehLinhaCabecalho, indiceDoCatalogo, partesDaLinha } from "../treino-texto";
 import { useFixarSobODedo } from "../ganchos";
+import Icone from "../Icone";
 import AreaTexto from "./AreaTexto";
 import SeletorExercicios from "./SeletorExercicios";
 
@@ -28,7 +29,7 @@ interface Props {
  * do catálogo e ajustar a lista. Usado no dia (Mês) e na biblioteca (Treinos).
  */
 export default function MontarTreino({ texto, onTexto, salvos, exercicios, ignorar, placeholder }: Props) {
-  const { C, est, cor, tema } = useTema();
+  const { C, est, cor, tema, pilula, primario } = useTema();
   const [painel, setPainel] = useState<"salvos" | "exercicios" | "lista" | null>(null);
   const [linha, setLinha] = useState<LinhaEmEdicao | null>(null);
   const fixar = useFixarSobODedo();
@@ -76,8 +77,8 @@ export default function MontarTreino({ texto, onTexto, salvos, exercicios, ignor
   };
 
   const aba = (p: "salvos" | "exercicios" | "lista"): React.CSSProperties => ({
-    ...est.ghost, flex: 1, padding: "10px 4px", borderStyle: "dashed",
-    color: painel === p ? C.ink : C.soft, borderColor: painel === p ? C.ink : C.line,
+    ...est.ghost, flex: "1 1 auto", padding: "6px 4px", display: "flex", alignItems: "center", justifyContent: "center", gap: 4,
+    ...(painel === p ? { background: C.ink, border: `1px solid ${C.ink}`, color: C.onDark } : {}),
   });
 
   const corGrupo = (g: (typeof GRUPOS)[number]) =>
@@ -86,6 +87,7 @@ export default function MontarTreino({ texto, onTexto, salvos, exercicios, ignor
   const caixa: React.CSSProperties = {
     marginTop: 8, border: `1px solid ${C.line}`, borderRadius: tema.raioP, overflow: "hidden",
   };
+  const rodape: React.CSSProperties = { ...est.dica, padding: "10px 12px" };
 
   return (
     <>
@@ -94,32 +96,32 @@ export default function MontarTreino({ texto, onTexto, salvos, exercicios, ignor
         onChange={(v) => { setLinha(null); onTexto(v); }}
         placeholder={placeholder ?? "Escreva o treino, ou use os botões abaixo"}
         aria-label="Texto do treino"
-        style={{ ...est.area, minHeight: 96, background: C.paper, fontSize: 14 }}
+        style={{ ...est.area, minHeight: 98, background: C.paper }}
       />
 
       <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-        <button style={aba("salvos")} aria-label="Juntar treino salvo" aria-expanded={painel === "salvos"} onClick={() => abrir("salvos")}>
-          treino salvo
-        </button>
         <button style={aba("exercicios")} aria-label="Adicionar exercício do catálogo" aria-expanded={painel === "exercicios"} onClick={() => abrir("exercicios")}>
-          exercício
+          <Icone nome="mais" tam={16} />Exercício
+        </button>
+        <button style={aba("salvos")} aria-label="Juntar treino salvo" aria-expanded={painel === "salvos"} onClick={() => abrir("salvos")}>
+          <Icone nome="mais" tam={16} />Treino
         </button>
         <button
-          style={{ ...aba("lista"), opacity: texto.trim() ? 1 : 0.45 }}
+          style={{ ...aba("lista"), ...(texto.trim() ? {} : { border: `1px solid ${C.line}`, color: C.soft }) }}
           aria-label="Ajustar a lista do treino"
           aria-expanded={painel === "lista"}
           disabled={!texto.trim()}
           onClick={() => abrir("lista")}
         >
-          ajustar
+          Ajustar
         </button>
       </div>
 
       {painel === "salvos" && (
         <div style={caixa}>
           {disponiveis.length === 0 ? (
-            <p style={{ ...est.eyebrow, fontSize: 10, lineHeight: 1.6, margin: 0, padding: 12 }}>
-              Nenhum treino salvo ainda. Guarde um em <strong style={{ color: C.ink }}>Treinos</strong> e ele aparece aqui.
+            <p style={{ ...est.dica, padding: 12 }}>
+              Nenhum treino guardado ainda. Guarde um na aba <strong style={{ color: C.ink }}>Treinos</strong> e ele aparece aqui.
             </p>
           ) : (
             <>
@@ -127,12 +129,12 @@ export default function MontarTreino({ texto, onTexto, salvos, exercicios, ignor
                 const itens = disponiveis.filter((s) => g.cats.some((c) => c.id === s.cat));
                 if (itens.length === 0) return null;
                 return (
-                  <div key={g.rot} style={{ borderBottom: `1px solid ${C.line}`, padding: "8px 10px" }}>
-                    <div style={{ ...est.eyebrow, fontSize: 9, marginBottom: 6, display: "flex", alignItems: "center", gap: 6 }}>
-                      <i style={{ width: 8, height: 8, borderRadius: 2, background: corGrupo(g), display: "inline-block" }} />
+                  <div key={g.rot} style={{ borderBottom: `1px solid ${C.line}`, padding: "10px 12px 12px" }}>
+                    <div style={{ ...est.eyebrow, marginBottom: 8, display: "flex", alignItems: "center", gap: 8 }}>
+                      <i style={{ width: 10, height: 10, borderRadius: 3, background: corGrupo(g) }} />
                       {g.rot}
                     </div>
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                       {itens.map((s) => {
                         const posto = temTreino(texto, s);
                         const nome = s.nome.trim() || "Sem nome";
@@ -145,13 +147,11 @@ export default function MontarTreino({ texto, onTexto, salvos, exercicios, ignor
                               fixar(e.currentTarget);
                               onTexto(posto ? tirarTreino(texto, s) : juntarTreino(texto, s));
                             }}
-                            style={{
-                              padding: "8px 11px", borderRadius: Math.max(3, tema.raioP - 2),
-                              border: `1px solid ${posto ? C.ink : C.line}`, background: posto ? C.deep : C.panel, color: C.ink,
-                              fontFamily: FONTE.sans, fontSize: 13, fontWeight: posto ? 600 : 400, cursor: "pointer",
-                            }}
+                            style={pilula(posto)}
                           >
-                            <span aria-hidden>{posto ? "✓" : "+"}</span> {nome}{posto && <span aria-hidden> ×</span>}
+                            <Icone nome={posto ? "feito" : "mais"} tam={16} />
+                            {nome}
+                            {posto && <Icone nome="x" tam={16} />}
                           </button>
                         );
                       })}
@@ -159,9 +159,7 @@ export default function MontarTreino({ texto, onTexto, salvos, exercicios, ignor
                   </div>
                 );
               })}
-              <p style={{ ...est.eyebrow, fontSize: 9, margin: 0, padding: "7px 12px", lineHeight: 1.5 }}>
-                toque para juntar quantos quiser — o que já entrou fica com ✓; toque de novo para tirar
-              </p>
+              <p style={rodape}>Toque para juntar quantos quiser. Toque de novo para tirar.</p>
             </>
           )}
         </div>
@@ -183,7 +181,7 @@ export default function MontarTreino({ texto, onTexto, salvos, exercicios, ignor
             const visivel = textoDaLinha(l);
             if (linha?.i === i) {
               return (
-                <div key={i} style={{ display: "flex", gap: 6, padding: "7px 8px", borderBottom: `1px solid ${C.line}` }}>
+                <div key={i} style={{ display: "flex", gap: 8, padding: 8, borderBottom: `1px solid ${C.line}` }}>
                   <input
                     value={linha.valor}
                     autoFocus
@@ -192,24 +190,20 @@ export default function MontarTreino({ texto, onTexto, salvos, exercicios, ignor
                       if (e.key === "Enter" || e.key === "Escape") fecharLinha();
                     }}
                     aria-label={linha.cab ? "Título da seção" : "Exercício e séries"}
-                    style={{ ...est.input, padding: "8px 10px", fontSize: 14 }}
+                    style={{ ...est.input, flex: 1, minWidth: 0 }}
                   />
-                  <button style={{ ...est.ghost, padding: "8px 12px", color: C.ink, borderColor: C.ink }} onClick={fecharLinha}>
-                    ok
-                  </button>
+                  <button style={primario()} onClick={fecharLinha}>ok</button>
                 </div>
               );
             }
             return (
-              <div key={i} style={{ display: "flex", alignItems: "center", borderBottom: `1px solid ${C.line}`, paddingLeft: cab ? 10 : 16 }}>
+              <div key={i} style={{ display: "flex", alignItems: "center", borderBottom: `1px solid ${C.line}`, background: cab ? C.deep : "transparent" }}>
                 <button
                   onClick={() => comecarLinha(i, l)}
                   style={{
-                    flex: 1, textAlign: "left", background: "transparent", border: "none",
-                    cursor: "pointer", padding: "9px 2px",
-                    ...(cab
-                      ? { ...est.eyebrow, fontSize: 9, color: C.ink }
-                      : { fontFamily: FONTE.sans, fontSize: 13.5, color: C.ink }),
+                    flex: 1, minWidth: 0, minHeight: 46, textAlign: "left", background: "transparent", border: "none",
+                    padding: "8px 0 8px 12px", overflowWrap: "anywhere",
+                    ...(cab ? { ...est.eyebrow, fontWeight: 600, color: C.ink } : { fontSize: 16, lineHeight: 1.35, color: C.ink }),
                   }}
                 >
                   {visivel}
@@ -217,15 +211,15 @@ export default function MontarTreino({ texto, onTexto, salvos, exercicios, ignor
                 <button
                   aria-label={cab ? `Remover a seção ${visivel}` : `Remover ${visivel}`}
                   onClick={() => { onTexto(cab ? removerSecao(texto, i) : removerLinha(texto, i)); setLinha(null); }}
-                  style={{ border: "none", background: "transparent", color: C.soft, cursor: "pointer", fontSize: 17, lineHeight: 1, padding: "9px 12px" }}
+                  style={{ flexShrink: 0, width: 46, height: 46, padding: 0, border: "none", background: "transparent", color: C.soft, display: "grid", placeItems: "center" }}
                 >
-                  ×
+                  <Icone nome="x" tam={20} />
                 </button>
               </div>
             );
           })}
-          <p style={{ ...est.eyebrow, fontSize: 9, margin: 0, padding: "7px 12px", lineHeight: 1.5 }}>
-            toque para mudar séries ou nome · × remove — no título, remove a seção inteira
+          <p style={rodape}>
+            Toque na linha para mudar o nome ou as séries. O × tira o exercício; no título, tira a seção inteira.
           </p>
         </div>
       )}

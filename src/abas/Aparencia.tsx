@@ -1,6 +1,7 @@
 import type { Cores, TemaId, Tipo } from "../types";
 import { useTema } from "../tema-ctx";
-import { FONTE, TEMAS, coresEmUso, fundoTipos, acharTema } from "../temas";
+import { FONTE, TEMAS, coresEmUso, corLegivel, fundoTipos } from "../temas";
+import Icone from "../Icone";
 
 interface Props {
   temaAtual: TemaId;
@@ -10,14 +11,14 @@ interface Props {
 }
 
 export default function Aparencia({ temaAtual, setTema, cores, setCor }: Props) {
-  const { C, est, tipos, tema } = useTema();
+  const { C, est, tipos, tema, sobre } = useTema();
   const personalizadas = (["f", "c", "a"] as Tipo[]).filter((t) => cores[t]);
 
   return (
     <>
-      <div style={{ ...est.eyebrow, marginBottom: 10 }}>Tema</div>
+      <h2 style={{ ...est.titulo, marginBottom: 10 }}>Tema</h2>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 26 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 28 }}>
         {TEMAS.map((t) => {
           const ativo = t.id === temaAtual;
           const amostra = coresEmUso(t, cores);
@@ -27,29 +28,17 @@ export default function Aparencia({ temaAtual, setTema, cores, setCor }: Props) 
               onClick={() => setTema(t.id)}
               aria-pressed={ativo}
               style={{
-                textAlign: "left",
-                padding: 0,
-                overflow: "hidden",
-                cursor: "pointer",
-                borderRadius: t.raio,
-                border: ativo ? `2px solid ${C.ink}` : `1px solid ${C.line}`,
-                background: t.p.paper,
+                display: "flex", flexDirection: "column", textAlign: "left", padding: 0, overflow: "hidden",
+                borderRadius: t.raio, border: `1px solid ${ativo ? C.ink : C.borda}`,
+                boxShadow: ativo ? `0 0 0 2px ${C.ink}` : "none", background: t.p.paper,
               }}
             >
               {/* miniatura do tema, desenhada com as cores dele */}
-              <div style={{ padding: 12, background: t.p.paper }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-                  <span style={{ fontFamily: FONTE.sans, fontWeight: t.peso, fontSize: 13, color: t.p.ink, letterSpacing: "-0.02em" }}>
-                    Consistent<span style={{ color: amostra.a }}>Fit</span>
-                  </span>
-                  {ativo && (
-                    <span style={{ fontFamily: FONTE.mono, fontSize: 8, letterSpacing: "0.1em", color: t.p.soft, textTransform: "uppercase" }}>
-                      ativo
-                    </span>
-                  )}
-                </div>
-
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 3 }}>
+              <span aria-hidden style={{ display: "block", width: "100%", padding: 12 }}>
+                <span style={{ display: "block", marginBottom: 8, fontWeight: t.peso, fontSize: 15, color: t.p.ink, letterSpacing: "-0.03em" }}>
+                  Consistent<span style={{ color: corLegivel(amostra.a, t.p) }}>Fit</span>
+                </span>
+                <span style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 4 }}>
                   {[
                     [amostra.f, amostra.c],
                     [],
@@ -57,7 +46,7 @@ export default function Aparencia({ temaAtual, setTema, cores, setCor }: Props) 
                     [amostra.f, amostra.c, amostra.a],
                     [],
                   ].map((cs, i) => (
-                    <div
+                    <span
                       key={i}
                       style={{
                         aspectRatio: "1",
@@ -67,120 +56,84 @@ export default function Aparencia({ temaAtual, setTema, cores, setCor }: Props) 
                       }}
                     />
                   ))}
-                </div>
-              </div>
+                </span>
+              </span>
 
-              <div style={{ padding: "8px 12px 10px", background: t.p.panel, borderTop: `1px solid ${t.p.line}` }}>
-                <div style={{ fontFamily: FONTE.sans, fontSize: 13, fontWeight: 600, color: t.p.ink }}>{t.nome}</div>
-                <div style={{ fontFamily: FONTE.mono, fontSize: 9, letterSpacing: "0.06em", color: t.p.soft, textTransform: "uppercase", marginTop: 2 }}>
-                  {t.desc}
-                </div>
-              </div>
+              <span style={{ flex: 1, width: "100%", padding: "9px 12px 11px", background: t.p.panel, borderTop: `1px solid ${t.p.line}` }}>
+                <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 16, fontWeight: 600, color: t.p.ink }}>
+                  {t.nome}
+                  {ativo && <Icone nome="feito" tam={20} traco={2.6} />}
+                </span>
+                <span style={{ display: "block", fontSize: 13, lineHeight: 1.35, color: t.p.soft }}>{t.desc}</span>
+              </span>
             </button>
           );
         })}
       </div>
 
-      <div style={{ ...est.eyebrow, marginBottom: 8 }}>Cores dos treinos</div>
-      <p style={{ margin: "0 0 12px", fontSize: 14, lineHeight: 1.5, color: C.soft }}>
-        Toque no quadrado para escolher outra cor. Ela vale para o calendário, os gráficos e as legendas.
+      <h2 style={{ ...est.titulo, marginBottom: 4 }}>Cores dos treinos</h2>
+      <p style={{ ...est.dica, marginBottom: 12 }}>
+        Toque no quadrado para trocar a cor. Ela vale para o calendário, os gráficos e as legendas.
       </p>
 
-      <div style={{ ...est.card, marginBottom: 10 }}>
+      <div style={{ ...est.card, padding: "4px 16px", marginBottom: 10 }}>
         {tipos.map((t, i) => (
-          <div
-            key={t.id}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 12,
-              padding: "10px 0",
-              borderBottom: i < tipos.length - 1 ? `1px solid ${C.line}` : "none",
-            }}
-          >
-            <label
-              style={{
-                position: "relative",
-                width: 40,
-                height: 40,
-                borderRadius: tema.raioP,
-                background: t.cor,
-                border: `1px solid ${C.line}`,
-                cursor: "pointer",
-                flexShrink: 0,
-              }}
-            >
+          <div key={t.id} style={{ display: "flex", alignItems: "center", gap: 14, padding: "10px 0", borderTop: i ? `1px solid ${C.line}` : "none" }}>
+            <label style={{ width: 48, height: 48, flexShrink: 0, borderRadius: tema.raioP, background: t.cor, border: `1px solid ${C.borda}`, cursor: "pointer" }}>
               <input
                 type="color"
                 value={t.cor}
                 onChange={(e) => setCor(t.id, e.target.value)}
                 aria-label={`Cor de ${t.rot}`}
-                style={{ opacity: 0, width: "100%", height: "100%", cursor: "pointer" }}
+                style={{ display: "block", opacity: 0, width: "100%", height: "100%", cursor: "pointer" }}
               />
             </label>
 
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 15, fontWeight: 600 }}>{t.rot}</div>
-              <div style={{ ...est.num, fontSize: 11, color: C.soft, textTransform: "uppercase" }}>
-                {t.cor}
-                {cores[t.id] ? " · personalizada" : " · padrão do tema"}
-              </div>
+              <div style={{ fontSize: 16, fontWeight: 600 }}>{t.rot}</div>
+              <div style={est.dica}>{cores[t.id] ? "Escolhida por você" : "Padrão do tema"}</div>
             </div>
 
             {cores[t.id] && (
-              <button style={{ ...est.ghost, padding: "5px 9px", fontSize: 9 }} onClick={() => setCor(t.id, null)}>
-                voltar
+              <button style={est.ghost} aria-label={`Voltar ${t.rot} à cor do tema`} onClick={() => setCor(t.id, null)}>
+                Voltar
               </button>
             )}
           </div>
         ))}
       </div>
 
-      {personalizadas.length > 0 && (
-        <button
-          style={{ ...est.ghost, width: "100%", padding: "10px", marginBottom: 12 }}
-          onClick={() => personalizadas.forEach((t) => setCor(t, null))}
-        >
-          Restaurar cores do tema
+      {personalizadas.length > 1 && (
+        <button style={{ ...est.ghost, width: "100%", marginBottom: 10 }} onClick={() => personalizadas.forEach((t) => setCor(t, null))}>
+          Restaurar as cores do tema
         </button>
       )}
 
-      <div style={{ ...est.card, padding: 14 }}>
-        <div style={{ ...est.eyebrow, fontSize: 10, marginBottom: 10 }}>Como fica</div>
-        <div style={{ display: "flex", gap: 6 }}>
+      <div style={{ ...est.card, marginTop: 14 }}>
+        <p style={{ ...est.dica, marginBottom: 10 }}>
+          Um dia pode ter um, dois ou os três tipos: as cores se dividem no quadrado.
+        </p>
+        <div aria-hidden style={{ display: "flex", gap: 8 }}>
           {[["f"], ["c"], ["a"], ["f", "c"], ["f", "c", "a"]].map((combo, i) => {
             const cs = combo.map((x) => tipos.find((t) => t.id === x)!.cor);
             return (
-              <div
+              <span
                 key={i}
                 style={{
-                  flex: 1,
-                  aspectRatio: "1",
-                  borderRadius: acharTema(temaAtual).raioP,
-                  background: fundoTipos(cs),
-                  color: C.onDark,
-                  fontFamily: FONTE.mono,
-                  fontSize: 13,
-                  fontWeight: 600,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  textShadow: "0 1px 2px rgba(0,0,0,0.3)",
+                  flex: 1, maxWidth: 64, aspectRatio: "1", borderRadius: tema.raioP, background: fundoTipos(cs), ...sobre(cs),
+                  fontFamily: FONTE.mono, fontSize: 16, fontWeight: 600, display: "grid", placeItems: "center",
                 }}
               >
                 {i + 1}
-              </div>
+              </span>
             );
           })}
         </div>
-        <p style={{ ...est.eyebrow, fontSize: 9, marginTop: 10, marginBottom: 0, lineHeight: 1.6 }}>
-          um dia pode ter um, dois ou os três tipos — as cores se dividem na célula
-        </p>
       </div>
 
-      <p style={{ ...est.eyebrow, fontSize: 9, lineHeight: 1.6, marginTop: 20, color: C.soft }}>
-        As cores padrão de cada tema foram escolhidas para continuarem distinguíveis por quem tem daltonismo. Ao trocar,
-        prefira cores bem diferentes entre si.
+      <p style={{ ...est.dica, marginTop: 14 }}>
+        As cores de cada tema foram escolhidas para quem tem daltonismo também distinguir. Ao trocar, prefira cores bem
+        diferentes entre si.
       </p>
     </>
   );
