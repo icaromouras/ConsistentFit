@@ -1,21 +1,29 @@
 # ConsistentFit
 
-App de acompanhamento de treinos com foco em **consistência**: marque o que treinou, agende os próximos treinos e acompanhe seu progresso no ano.
+App de acompanhamento de treinos com foco em **consistência**: marque o que treinou, monte os próximos treinos e acompanhe seu progresso no ano. Feito para o celular, adicionado à tela de início; funciona sem internet.
 
 ## Funcionalidades
 
-- **Calendário mensal** — marque cada dia com os tipos de treino feitos: **Força**, **Core** e **Aeróbico**. O dia fica colorido com uma, duas ou três cores.
-- **Agendamento** — agende um treino para qualquer dia, com repetição (semanal em dias escolhidos, quinzenal ou mensal). Dias com treino agendado ficam destacados no calendário, e o texto do treino abre ao clicar no dia. O botão **abrir** mostra o treino em tela cheia, para ler e editar sem rolar dentro de uma caixa pequena.
-- **Biblioteca de treinos** — salve treinos padrão divididos em Força (peito, costas, ombro, bíceps, tríceps e membros inferiores), Core, Aeróbico, Mobilidade e **Combinado** (treinos que juntam mais de um grupo muscular). O botão **Montar e salvar treino** monta um treino juntando treinos salvos inteiros, exercícios do catálogo e texto livre e reutilize-os ao agendar. O botão **abrir** mostra o treino salvo em tela cheia.
-- **Catálogo de exercícios** — em Treinos → Exercícios, cadastre só o nome (e uma observação de execução, se quiser) por área: membros inferiores, core, peito, ombro, bíceps, tríceps, costas e mobilidade. Cada exercício pode ter um **subgrupo** (`[Superior] Supino inclinado`), que vira uma **seção** dentro da área, com os exercícios em ordem alfabética dentro de cada uma — o colchete some da lista, porque virou o título. Não precisa digitar o colchete: ao criar um exercício, os subgrupos que a área já tem aparecem como botões, e `+ novo` cria outro. Ao agendar, "montar com exercícios" adiciona cada exercício ao treino com um toque — agrupado automaticamente por área (COSTAS, BÍCEPS…) — e você completa séries e repetições no texto. O que já entrou no treino fica **marcado com ✓** na cor da área, com um `×` para tirar sem precisar caçar a linha no texto. A tela cheia mostra o treino formatado, com títulos por grupo muscular, subtítulos por subgrupo e séries alinhadas, e um botão **editar** para o texto livre. Exercícios com observação de execução ou foto cadastrada ganham um ⓘ — segure o dedo sobre eles para abrir a ficha de execução.
-- **Fotos da execução** — cada exercício guarda até 6 fotos (o ajuste do banco, a pegada, uma ilustração do movimento). Dá para adicioná-las no cadastro ou direto na ficha que abre ao segurar o dedo sobre o exercício durante o treino, tirando na hora com a câmera ou escolhendo da galeria; tocar numa miniatura abre a foto em tela cheia. As fotos ficam num depósito próprio do navegador (IndexedDB), com muito mais espaço que o resto dos dados, e são reduzidas a 1600px antes de guardar para o texto de ilustrações continuar legível. Vão junto no backup, e, se faltar espaço, a foto é recusada com aviso em vez de derrubar o que já estava salvo.
-- **Salvar como treino** — depois de montar um treino ao agendar (por exercícios ou digitando), "salvar como treino" grava aquele texto na Biblioteca com o nome e a categoria que você escolher (já sugerida a partir do grupo muscular usado), pronto para reutilizar em outro dia com "usar treino salvo". O mesmo botão **salvar** também aparece em cada treino já agendado, então dá para guardar como modelo mesmo depois de agendado.
-- **Resumo mensal** — dias treinados no mês, comparação com o mês anterior, melhor sequência, barras por semana e totais por tipo.
-- **Visão anual e metas** — total de dias treinados no ano (qualquer tipo conta como um dia), gráfico mensal por tipo, meta anual com barra de progresso e indicador de ritmo.
-- **Temas e cores** — quatro temas (Papel, Carbono, Névoa e Fita) e cores personalizáveis para Força, Core e Aeróbico. As cores padrão de cada tema passam nos testes de daltonismo e contraste contra a superfície daquele tema.
-- **Backup** — na aba Dados, exporte todos os dados para um arquivo `.json` e importe de volta quando trocar de aparelho ou limpar o navegador. Vai tudo: dias marcados, treinos agendados e salvos, catálogo de exercícios com observações, cargas e fotos, metas, anotações e as cores escolhidas. A aba também mostra quantas fotos existem e quanto ocupam, já que são quase todo o tamanho do arquivo.
+- **Calendário mensal** — marque cada dia com os tipos de treino feitos: **Força**, **Core** e **Aeróbico**. O dia fica colorido com uma, duas ou três cores, e os dias com treino montado ganham um triângulo no canto.
+- **Treino do dia** — monte um treino para qualquer dia, com repetição (toda semana, a cada 15 dias ou todo mês). Dá para juntar exercícios do catálogo, treinos salvos inteiros e texto livre; o que já entrou fica marcado com ✓, e tocar de novo tira. Um treino em montagem não se perde ao trocar de dia, de aba ou ao fechar o app.
+- **Durante o treino** — a tela cheia mostra o treino separado por grupo muscular e subgrupo. Marque o que já foi feito, anote o **peso** de cada exercício (com a data) e toque no ⓘ, ou segure o dedo no exercício, para ver como se executa.
+- **Catálogo de exercícios** — em Treinos → Exercícios, por área: membros inferiores, core, peito, ombro, bíceps, tríceps, costas e mobilidade. Cada exercício pode ter um **subgrupo** (`[Superior] Supino inclinado`), que vira uma seção em ordem alfabética; ao criar, os subgrupos que a área já tem aparecem como botões, e `+ novo` cria outro. Renomear um exercício atualiza os treinos que o usam.
+- **Fotos da execução** — até 6 por exercício (o ajuste do banco, a pegada, uma ilustração do movimento), no cadastro ou na hora do treino, pela câmera ou pela galeria. Tocar numa foto abre em tela cheia, e tocar de novo amplia.
+- **Biblioteca de treinos** — treinos prontos, divididos em Força (peito, costas, ombro, bíceps, tríceps e membros inferiores), Core, Aeróbico, Mobilidade e **Combinado**. Um treino do dia vai para lá com **Guardar**.
+- **Resumo do mês** — dias treinados, comparação com o mesmo trecho do mês anterior, melhor sequência, barras por semana e totais por tipo.
+- **Ano e meta** — dias treinados no ano (qualquer tipo conta como um dia), gráfico mensal por tipo, meta com indicador de ritmo e anotações.
+- **Temas e cores** — quatro temas (Papel, Carbono, Névoa e Fita) e cores personalizáveis para Força, Core e Aeróbico. As cores padrão se distinguem por quem tem daltonismo, e o texto sobre elas é calculado para continuar legível com qualquer cor escolhida.
+- **Backup** — na aba Dados, exporte tudo para um arquivo `.json` e importe de volta ao trocar de aparelho. Vão os dias marcados, os treinos, o catálogo com observações, pesos e fotos, a meta, as anotações e as cores. Um treino ainda em montagem não vai.
 
-Os dados ficam salvos localmente no navegador (localStorage).
+## Onde ficam os dados
+
+Tudo fica só no aparelho, sem servidor nem conta: os dados no `localStorage` e as fotos no IndexedDB, que tem muito mais espaço. Apagar os dados do navegador apaga o app; por isso o backup.
+
+## Versões e funcionamento sem internet
+
+Depois da primeira visita, o app abre mesmo sem internet. Uma versão nova aparece na abertura seguinte à publicação; se o app tiver ficado aberto, um aviso acima das abas oferece **Atualizar**. A data da versão em uso está no fim da aba Dados.
+
+Quem cuida disso é o `sw.js`, gerado na compilação a partir de `src/sw.js` e do `vite.config.ts`. Ele só existe no app compilado: para experimentar, use `npm run build` e `npm run preview`, não `npm run dev`.
 
 ## Ícone do app
 
@@ -28,16 +36,31 @@ node scripts/gerar-icones.mjs            # regenera os PNGs a partir do SVG
 
 Isso atualiza `apple-touch-icon.png` (180x180, iOS), `icone-192.png` e `icone-512.png` (Android, via `manifest.webmanifest`).
 
-Mantenha o desenho dentro da area central (raio de ~205 num quadro de 512): o Android recorta as bordas em telas que usam icones circulares, e o sistema ja arredonda os cantos sozinho, entao o SVG e um quadrado sem borda arredondada.
+Mantenha o desenho dentro da área central (raio de ~205 num quadro de 512): o Android recorta as bordas em telas que usam ícones circulares, e o sistema já arredonda os cantos sozinho, então o SVG é um quadrado sem borda arredondada.
 
-Depois de publicar, **remova e adicione o app a tela de inicio de novo**: o icone antigo fica em cache no aparelho.
+Depois de publicar, **remova o app da tela de início e adicione de novo**: o ícone antigo fica guardado no aparelho. Exporte um backup antes: no iPhone, remover o app da tela de início pode apagar os dados dele.
 
 ## Desenvolvimento
 
 ```bash
 npm install
 npm run dev     # servidor de desenvolvimento
-npm run build   # build de produção
+npm test        # testes da lógica e do contraste das cores
+npm run lint
+npm run build   # compila para dist/
 ```
 
-Stack: Vite + React + TypeScript.
+Stack: Vite + React + TypeScript, sem outras dependências no app. Os testes rodam com o próprio Node (22.18 ou mais novo).
+
+| Onde | O quê |
+|---|---|
+| `src/dados.ts` | leitura e gravação, recorrência, renomeação, backup |
+| `src/treino-texto.ts`, `src/montagem.ts`, `src/areas.ts` | o treino como texto: ler, montar e agrupar |
+| `src/fotos.ts`, `src/fotos-db.ts` | redução e depósito das fotos |
+| `src/temas.ts`, `src/index.css` | cores, medidas e estilos |
+| `src/abas/` | as telas |
+| `PROMPT.md` | a especificação completa do app |
+
+A publicação no GitHub Pages é automática (`.github/workflows/deploy.yml`) a cada push na branch indicada naquele arquivo.
+
+As fontes Archivo e IBM Plex Mono vão dentro do app, sob a licença OFL (textos em `src/fontes/`).
