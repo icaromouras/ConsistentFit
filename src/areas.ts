@@ -1,5 +1,5 @@
 import type { AreaEx, Cat, Exercicio, Tipo } from "./types";
-import { ehItem, emOrdem, normalizar, partesDaLinha, partirSubgrupo } from "./treino-texto.ts";
+import { ehItem, emOrdem, normalizar, partesDaLinha, partirSubgrupo, nomesDoTreino } from "./treino-texto.ts";
 
 /**
  * As áreas musculares do catálogo e o que se deduz delas no texto de um treino:
@@ -103,6 +103,20 @@ export function tiposDoTexto(texto: string): Tipo[] {
     else if (ehTituloAerobico(linha)) achados.add("a");
   }
   return (["f", "c", "a"] as Tipo[]).filter((t) => achados.has(t));
+}
+
+/**
+ * Os tipos de um treino, para marcar o dia quando ele termina. Sem cabeçalho de
+ * área no texto, valem as áreas dos exercícios que estão no catálogo.
+ */
+export function tiposDoTreino(texto: string, achar: (nome: string) => Exercicio | undefined): Tipo[] {
+  const doTexto = tiposDoTexto(texto);
+  if (doTexto.length) return doTexto;
+  const achados = new Set<Tipo | null>(nomesDoTreino(texto).map((n) => {
+    const ex = achar(n);
+    return ex ? tipoDaArea(ex.area) : null;
+  }));
+  return (["f", "c"] as Tipo[]).filter((t) => achados.has(t));
 }
 
 /**

@@ -373,6 +373,13 @@ Cabeçalho com título (data ou nome do treino), contexto, `Editar`/`Ver` e
     **catálogo**, com a data do dia que está sendo visto. Vale mesmo sem o `ok`:
     ao abrir o peso de outro exercício, fechar o treino ou sair do app. O `ok` sem
     mudança renova a data: confirma que hoje o peso foi o mesmo.
+  - **Terminou, marcou o dia.** Ao marcar o último exercício, o dia ganha sozinho os
+    tipos do treino (força, core, aeróbico): os dos cabeçalhos de área; sem eles, os
+    das áreas dos exercícios no catálogo; por fim, o da categoria do treino guardado.
+    O cabeçalho confirma: `Treino concluído. Força marcado no calendário`. Desmarcar
+    um exercício em seguida desfaz só o que foi marcado assim, nunca o que já estava.
+  - **Tela acesa** (Wake Lock) enquanto o treino está aberto e não terminou. O sistema
+    desfaz o pedido quando o app sai da frente: refaça na volta e no próximo toque.
   - No fim da lista, `Desmarcar tudo` — só os exercícios **deste** treino, porque o
     dia pode ter outros.
   - Demais linhas ⇒ parágrafo simples.

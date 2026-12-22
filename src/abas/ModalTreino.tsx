@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Exercicio } from "../types";
-import { diaMes } from "../temas";
+import type { DiaInfo, Exercicio, Tipo } from "../types";
+import { ROTULO_TIPO, diaMes } from "../temas";
 import { useTema } from "../tema-ctx";
-import { areaDaLinha, rotuloArea, tipoDaArea } from "../areas";
+import { areaDaLinha, rotuloArea, tipoDaArea, tiposDoTreino } from "../areas";
 import {
   anunciosDeSubgrupo, chaveNome, ehItem, ehLinhaCabecalho, indiceDoCatalogo, nomesDoTreino,
   partesDaLinha, partirSubgrupo, progresso,
 } from "../treino-texto";
-import { useAoSair } from "../ganchos";
+import { useAoSair, useTelaAcesa } from "../ganchos";
 import Icone from "../Icone";
 import FotosExercicio from "./FotosExercicio";
 import ImagensExecucao from "./ImagensExecucao";
@@ -20,9 +20,11 @@ interface Props {
   exercicios?: Exercicio[];
   onChange: (t: string) => void;
   onFechar: () => void;
-  /** exercícios já feitos (nomes normalizados); ausente = sem marcação de feito */
-  feitos?: string[];
-  onFeitos?: (nomes: string[]) => void;
+  /** o dia a que pertencem as marcações de feito */
+  dia: DiaInfo;
+  setDia: (patch: Partial<DiaInfo>) => void;
+  /** o que marcar no dia se nem o texto nem o catálogo disserem o tipo do treino */
+  tipoPadrao?: Tipo | null;
   /** grava a carga no catálogo */
   onCarga?: (id: string, carga: string | undefined) => void;
   /** altera o exercício no catálogo — usado para apagar uma foto da execução */
@@ -38,7 +40,7 @@ const TOLERANCIA_PX = 12; // arrastar mais que isso é rolagem, não "segurar"
 
 export default function ModalTreino({
   titulo, subtitulo, texto, exercicios = [], onChange, onFechar,
-  feitos, onFeitos, onCarga, upEx, addFoto, diaFeitos,
+  dia, setDia, tipoPadrao, onCarga, upEx, addFoto, diaFeitos,
 }: Props) {
   const { C, est, tema, cor, primario } = useTema();
   const [editando, setEditando] = useState(!texto.trim());
@@ -48,8 +50,14 @@ export default function ModalTreino({
   const inicioRef = useRef<{ x: number; y: number } | null>(null);
   const segurou = useRef(false); // este toque já abriu a ficha: soltar o dedo não conta como outro
 
-  const marcavel = !!feitos && !!onFeitos;
-  const marcados = new Set(feitos ?? []);
+  const feitos = dia.feitos ?? [];
+  const marcados = new Set(feitos);
+  const conta = progresso(texto, feitos);
+  const completo = conta.total > 0 && conta.feitos === conta.total;
+  /** os tipos que esta tela marcou sozinha no dia: desmarcar um exercício os desfaz */
+  const [marcouDia, setMarcouDia] = useState<Tipo[]>([]);
+  // terminado o treino, o celular volta a apagar a tela como sempre
+  useTelaAcesa(!completo);
 
   // lido do catálogo a cada render: o exercício muda enquanto a ficha está aberta
   const detalhe = detalheId ? exercicios.find((e) => e.id === detalheId) ?? null : null;
@@ -112,18 +120,38 @@ export default function ModalTreino({
 
   const acharExercicio = useMemo(() => indiceDoCatalogo(exercicios), [exercicios]);
 
+  /**
+   * Grava as marcações e, com o último exercício feito, marca também o dia. Se a
+   * pessoa voltar atrás, sai do dia só o que esta tela tinha marcado.
+   */
+  const gravarFeitos = (novos: string[]) => {
+    const { total, feitos: n } = progresso(texto, novos);
+    const patch: Partial<DiaInfo> = { feitos: novos };
+    if (n === total && !completo) {
+      const doTreino = tiposDoTreino(texto, acharExercicio);
+      const tipos = doTreino.length || !tipoPadrao ? doTreino : [tipoPadrao];
+      const faltavam = tipos.filter((t) => !dia[t]);
+      for (const t of faltavam) patch[t] = true;
+      setMarcouDia(faltavam);
+    } else if (n < total && marcouDia.length) {
+      for (const t of marcouDia) patch[t] = undefined;
+      setMarcouDia([]);
+    }
+    setDia(patch);
+  };
+
   const alternarFeito = (nome: string) => {
-    if (!onFeitos || segurou.current) return;
+    if (segurou.current) return;
     const k = chaveNome(nome);
     if (!k) return;
     navigator.vibrate?.(8);
-    onFeitos(marcados.has(k) ? (feitos ?? []).filter((n) => n !== k) : [...(feitos ?? []), k]);
+    gravarFeitos(marcados.has(k) ? feitos.filter((n) => n !== k) : [...feitos, k]);
   };
 
   /** Desmarca só os exercícios deste treino: o dia pode ter outros. */
   const desmarcarTudo = () => {
     const daqui = new Set(nomesDoTreino(texto));
-    onFeitos?.((feitos ?? []).filter((n) => !daqui.has(n)));
+    gravarFeitos(feitos.filter((n) => !daqui.has(n)));
   };
 
   /* O peso digitado vale mesmo sem o "ok": é gravado ao passar para outro
@@ -147,7 +175,6 @@ export default function ModalTreino({
 
   const linhas = texto.split("\n");
   const subgrupos = anunciosDeSubgrupo(linhas);
-  const conta = progresso(texto, feitos ?? []);
   /** tem algo para ver na execução: observação escrita ou imagem */
   const temDetalhe = (ex: Exercicio | undefined) => !!ex?.obs?.trim() || !!ex?.fotos?.length || !!ex?.modelo;
   const temCadastrado = linhas.some((l) => ehItem(l) && acharExercicio(partesDaLinha(l).nome));
@@ -219,7 +246,7 @@ export default function ModalTreino({
           const visivel = partirSubgrupo(nome).nome;
           const ex = acharExercicio(nome);
           const feito = marcados.has(chaveNome(nome));
-          const alternar = marcavel ? () => alternarFeito(nome) : undefined;
+          const alternar = () => alternarFeito(nome);
           const parado: React.CSSProperties = ex
             ? { userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", touchAction: "pan-y" }
             : {};
@@ -227,25 +254,23 @@ export default function ModalTreino({
             <div key={i} style={{ padding: "10px 0", borderBottom: `1px solid ${C.deep}` }}>
               {subgrupos[i] && <div style={{ ...est.eyebrow, margin: "4px 0 8px" }}>{subgrupos[i]}</div>}
               <div style={{ display: "flex", gap: 12 }}>
-                {marcavel && (
-                  <button
-                    className="toque"
-                    onClick={alternar}
-                    {...segurar(ex)}
-                    aria-pressed={feito}
-                    aria-label={`${feito ? "Desmarcar" : "Marcar como feito"}: ${visivel}`}
-                    style={{
-                      // a margem esquerda inteira do exercício marca, não só o quadradinho
-                      "--folga": "-10px -12px -34px -16px", ...parado,
-                      flexShrink: 0, width: 28, height: 28, padding: 0, marginTop: -1,
-                      // no máximo 8: mais que isso parece botão de rádio, que só deixa escolher um
-                      borderRadius: Math.min(8, Math.max(4, tema.raioP - 2)), border: `2px solid ${feito ? C.ink : C.borda}`,
-                      background: feito ? C.ink : "transparent", color: C.onDark, display: "grid", placeItems: "center",
-                    } as React.CSSProperties}
-                  >
-                    {feito && <Icone nome="feito" tam={19} traco={3} />}
-                  </button>
-                )}
+                <button
+                  className="toque"
+                  onClick={alternar}
+                  {...segurar(ex)}
+                  aria-pressed={feito}
+                  aria-label={`${feito ? "Desmarcar" : "Marcar como feito"}: ${visivel}`}
+                  style={{
+                    // a margem esquerda inteira do exercício marca, não só o quadradinho
+                    "--folga": "-10px -12px -34px -16px", ...parado,
+                    flexShrink: 0, width: 28, height: 28, padding: 0, marginTop: -1,
+                    // no máximo 8: mais que isso parece botão de rádio, que só deixa escolher um
+                    borderRadius: Math.min(8, Math.max(4, tema.raioP - 2)), border: `2px solid ${feito ? C.ink : C.borda}`,
+                    background: feito ? C.ink : "transparent", color: C.onDark, display: "grid", placeItems: "center",
+                  } as React.CSSProperties}
+                >
+                  {feito && <Icone nome="feito" tam={19} traco={3} />}
+                </button>
 
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
@@ -255,7 +280,7 @@ export default function ModalTreino({
                       style={{
                         ...parado, flex: 1, minWidth: 0, overflowWrap: "anywhere", fontSize: 17, lineHeight: 1.4,
                         color: feito ? C.soft : C.ink, textDecoration: feito ? "line-through" : "none",
-                        cursor: marcavel ? "pointer" : "default",
+                        cursor: "pointer",
                       }}
                     >
                       {visivel}
@@ -276,7 +301,7 @@ export default function ModalTreino({
                     // séries compridas e o peso em edição descem para a linha de baixo, em vez de se espremer
                     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 12px", marginTop: 4 }}>
                       {det && (
-                        <span onClick={alternar} {...segurar(ex)} style={{ ...est.num, ...parado, minWidth: 0, fontSize: 15, lineHeight: 1.45, color: feito ? C.soft : C.ink, overflowWrap: "anywhere", cursor: marcavel ? "pointer" : "default" }}>
+                        <span onClick={alternar} {...segurar(ex)} style={{ ...est.num, ...parado, minWidth: 0, fontSize: 15, lineHeight: 1.45, color: feito ? C.soft : C.ink, overflowWrap: "anywhere", cursor: "pointer" }}>
                           {det}
                         </span>
                       )}
@@ -301,7 +326,7 @@ export default function ModalTreino({
           Segure o dedo num exercício para ver ou fotografar a execução.
         </p>
       )}
-      {marcavel && conta.feitos > 0 && (
+      {conta.feitos > 0 && (
         <button onClick={desmarcarTudo} style={{ ...est.ghost, width: "100%", marginTop: 14 }}>
           Desmarcar tudo
         </button>
@@ -343,7 +368,7 @@ export default function ModalTreino({
           </div>
 
           {/* quanto do treino já foi feito */}
-          {marcavel && !editando && conta.total > 0 && (
+          {!editando && conta.total > 0 && (
             <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 10 }}>
               <div style={{ flex: 1, height: 8, borderRadius: 4, background: C.deep, overflow: "hidden" }}>
                 <div style={{ width: `${(conta.feitos / conta.total) * 100}%`, height: "100%", background: C.ink, borderRadius: 4, transition: "width 140ms ease-out" }} />
@@ -352,6 +377,12 @@ export default function ModalTreino({
                 {conta.feitos} de {conta.total} feitos{diaFeitos ? ` ${diaFeitos}` : ""}
               </span>
             </div>
+          )}
+          {!editando && completo && (
+            <p role="status" style={{ display: "flex", alignItems: "center", gap: 7, margin: "8px 0 0", fontSize: 15, fontWeight: 600, lineHeight: 1.35 }}>
+              <Icone nome="feito" tam={18} traco={3} style={{ flexShrink: 0 }} />
+              Treino concluído{marcouDia.length > 0 && `. ${marcouDia.map((t) => ROTULO_TIPO[t]).join(" e ")} ${marcouDia.length > 1 ? "marcados" : "marcado"} no calendário`}
+            </p>
           )}
         </div>
       </div>

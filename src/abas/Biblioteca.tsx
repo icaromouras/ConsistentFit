@@ -278,8 +278,9 @@ export default function Biblioteca({ salvos, exercicios, addSalvo, upSalvo, delS
           texto={salvoAberto.texto}
           onChange={(t) => upSalvo(salvoAberto.id, { texto: t })}
           onFechar={() => setAberto(null)}
-          feitos={hoje.feitos ?? []}
-          onFeitos={(nomes) => setDia({ feitos: nomes })}
+          dia={hoje}
+          setDia={setDia}
+          tipoPadrao={grupoDe(salvoAberto.cat).tipo}
           diaFeitos="hoje"
           onCarga={(id, carga) => upEx(id, { carga, cargaEm: carga ? hojeIso : undefined })}
           upEx={upEx}

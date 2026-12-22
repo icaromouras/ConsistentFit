@@ -389,8 +389,8 @@ export default function PainelDia({ k, dia, agendamentos, salvos, exercicios, se
           texto={agAberto.texto}
           onChange={(t) => upAg(agAberto.id, { texto: t, tipos: tiposDoTexto(t) })}
           onFechar={() => setAberto(null)}
-          feitos={dia.feitos ?? []}
-          onFeitos={(nomes) => setDia(k, { feitos: nomes })}
+          dia={dia}
+          setDia={(patch) => setDia(k, patch)}
           onCarga={(id, carga) => upEx(id, { carga, cargaEm: carga ? k : undefined })}
           upEx={upEx}
           addFoto={addFoto}

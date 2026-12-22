@@ -11,7 +11,7 @@ import {
 import { agendadosNoDia, patchRepeticao, renomearExercicio, lerBackup, VAZIO } from "../src/dados.ts";
 import { chaveDoExercicio, comBiblioteca, itemEquivalente } from "../src/biblioteca.ts";
 import { ITENS } from "../src/biblioteca-itens.ts";
-import { inserirNoTexto, sugerirCategoria, tiposDoTexto } from "../src/areas.ts";
+import { inserirNoTexto, sugerirCategoria, tiposDoTexto, tiposDoTreino } from "../src/areas.ts";
 import {
   abrirLinha, arrumarTexto, escreverLinha, juntarTreino, removerLinha, removerSecao, temTreino, textoDaLinha, tirarTreino,
 } from "../src/montagem.ts";
@@ -360,4 +360,11 @@ test("o backup leva o que já foi entregue e recusa imagem que não existe", () 
   // backup de antes da biblioteca: ela entra na importação
   const antigo = lerBackup(JSON.stringify({ dados: { ...VAZIO, exercicios: [ex("Meu")] } }))!.dados;
   assert.equal(comBiblioteca(antigo).exercicios.length, ITENS.length + 1);
+});
+
+test("o tipo do treino vem dos cabeçalhos e, sem eles, do catálogo", () => {
+  const achar = indiceDoCatalogo([ex("Prancha", { area: "core" }), ex("Supino"), ex("Gato", { area: "mobilidade" })]);
+  assert.deepEqual(tiposDoTreino("CORE\n- Supino", achar), ["c"]);
+  assert.deepEqual(tiposDoTreino("- Prancha — 45s\n- Supino 3x10", achar), ["f", "c"]);
+  assert.deepEqual(tiposDoTreino("- Gato\n- Outro", achar), []);
 });

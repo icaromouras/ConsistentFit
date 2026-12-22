@@ -88,6 +88,40 @@ export function useAoSair(fn: (como: "fechou" | "escondeu") => void) {
   }, []);
 }
 
+/**
+ * Enquanto `ativa`, pede ao aparelho para não apagar a tela. O sistema desfaz o
+ * pedido quando o app sai da frente, e pode recusá-lo sem um toque recente: por
+ * isso ele se repete na volta e, se preciso, no próximo toque.
+ */
+export function useTelaAcesa(ativa: boolean) {
+  useEffect(() => {
+    if (!ativa || !("wakeLock" in navigator)) return;
+    let saiu = false;
+    let pedindo = false;
+    let trava: WakeLockSentinel | null = null;
+    const pedir = async () => {
+      if (saiu || pedindo || document.visibilityState !== "visible" || (trava && !trava.released)) return;
+      pedindo = true;
+      try {
+        trava = await navigator.wakeLock.request("screen");
+        if (saiu) await trava.release();
+      } catch {
+        // recusado (bateria fraca, por exemplo): a tela apaga como sempre
+      }
+      pedindo = false;
+    };
+    pedir();
+    document.addEventListener("visibilitychange", pedir);
+    document.addEventListener("click", pedir, true);
+    return () => {
+      saiu = true;
+      document.removeEventListener("visibilitychange", pedir);
+      document.removeEventListener("click", pedir, true);
+      trava?.release().catch(() => {});
+    };
+  }, [ativa]);
+}
+
 const PREFIXO_RASCUNHO = "consistentfit-rascunho:";
 
 /**
