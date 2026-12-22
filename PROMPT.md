@@ -604,7 +604,7 @@ valores fixos espalhados pelo código, senão os temas não se distinguem.
 | `ink` — texto | `#1A1B17` | `#EDECE5` | `#151A22` | `#000000` |
 | `soft` — texto secundário | `#5B5C51` | `#9B9B94` | `#586170` | `#5A5A5A` |
 | `line` — divisórias | `#C8C7B8` | `#35363C` | `#D3D9E2` | `#BFBFBF` |
-| `borda` — contorno do que se toca | `#7F7F74` | `#747475` | `#7C818A` | `#828282` |
+| `borda` — contorno do que se toca | `#7A7A6F` | `#747475` | `#7C818A` | `#7F7F7F` |
 | `onDark` — texto sobre preenchimento | `#F7F5EA` | `#12130F` | `#F9FAFC` | `#FFFFFF` |
 | `agenda` — dia com treino | `#E2E3D0` | `#282A22` | `#DFE7F2` | `#E8E8E8` |
 | `agendaInk` — texto sobre ele | `#5A5D47` | `#A8AC8C` | `#546177` | `#3D3D3D` |

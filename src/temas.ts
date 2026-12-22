@@ -43,7 +43,7 @@ export const TEMAS: Tema[] = [
     peso: 800,
     p: {
       paper: "#E8E7DD", panel: "#F4F3EB", deep: "#DAD9CC", ink: "#1A1B17",
-      soft: "#5B5C51", line: "#C8C7B8", borda: "#7F7F74", onDark: "#F7F5EA",
+      soft: "#5B5C51", line: "#C8C7B8", borda: "#7A7A6F", onDark: "#F7F5EA",
       agenda: "#E2E3D0", agendaInk: "#5A5D47", perigo: "#AC2722",
       forca: "#41609F", core: "#866C10", aero: "#9D1924",
     },
@@ -88,7 +88,7 @@ export const TEMAS: Tema[] = [
     peso: 800,
     p: {
       paper: "#F2F2F2", panel: "#FFFFFF", deep: "#E2E2E2", ink: "#000000",
-      soft: "#5A5A5A", line: "#BFBFBF", borda: "#828282", onDark: "#FFFFFF",
+      soft: "#5A5A5A", line: "#BFBFBF", borda: "#7F7F7F", onDark: "#FFFFFF",
       agenda: "#E8E8E8", agendaInk: "#3D3D3D", perigo: "#AC2722",
       forca: "#1D4ED8", core: "#866C10", aero: "#9D1924",
     },
