@@ -9,20 +9,29 @@ AQUI = Path(__file__).resolve().parent
 IMAGENS = AQUI.parent / "public" / "exercicios"
 ITENS_TS = AQUI.parent / "src" / "biblioteca-itens.ts"
 MINI = 168  # 52 px na lista, com folga para telas de 3x
+DEITADA = 1.4  # daí para cima, a imagem é larga porque a pessoa está deitada ou em quatro apoios
 
 
-def corpo(im):
-    """Quadrado em volta da pessoa, achada pela cor da pele: é o recorte da miniatura."""
+def miniatura(im):
+    """Quadrado em volta da pessoa, achada pela cor da pele."""
     a = np.asarray(im).astype(int)
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
     pele = (r > 120) & (r - b > 35) & (r - b < 110) & (g - b > 8) & (r - g > 18) & (r - g < 75) & (b > 60)
     y, x = np.nonzero(pele)
     x0, x1 = np.percentile(x, [0.5, 99.5])
     y0, y1 = np.percentile(y, [0.5, 99.5])
-    lado = min(max(x1 - x0, y1 - y0) * 1.16, *im.size)
+    if im.width / im.height > DEITADA:
+        # cabe o corpo todo, com folga para os pés, que não são da cor da pele; em cima e embaixo sobra fundo
+        lado = min(max((x1 - x0) * 1.42, im.height), im.width)
+        topo = (im.height - lado) / 2
+    else:
+        lado = min(max(x1 - x0, y1 - y0) * 1.16, *im.size)
+        topo = min(max((y0 + y1 - lado) / 2, 0), im.height - lado)
     esq = min(max((x0 + x1 - lado) / 2, 0), im.width - lado)
-    topo = min(max((y0 + y1 - lado) / 2, 0), im.height - lado)
-    return tuple(round(v) for v in (esq, topo, esq + lado, topo + lado))
+    esq, topo, lado = round(esq), round(topo), round(lado)
+    quadro = Image.new("RGB", (lado, lado), tuple(int(v) for v in np.median(a[0], axis=0)))
+    quadro.paste(im, (-esq, -topo))
+    return quadro.resize((MINI, MINI), Image.LANCZOS)
 
 
 def ler_lista():
@@ -78,7 +87,7 @@ def main():
             for q, n in enumerate(novas, 1):
                 im = Image.open(n).convert("RGB")
                 im.save(IMAGENS / f"{i['id']}-{q}.webp", quality=80, method=6)
-            im.crop(corpo(im)).resize((MINI, MINI), Image.LANCZOS).save(IMAGENS / f"{i['id']}-m.webp", quality=76, method=6)
+            miniatura(im).save(IMAGENS / f"{i['id']}-m.webp", quality=76, method=6)
         with Image.open(IMAGENS / f"{i['id']}-1.webp") as im:
             prop = round(im.width / im.height, 3)
         j = {k: json.dumps(v, ensure_ascii=False) for k, v in i.items()}

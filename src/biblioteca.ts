@@ -119,6 +119,9 @@ function subgrupoPara(exercicios: Exercicio[]): (item: ItemBiblioteca) => string
 
 const ehCopia = (e: Exercicio) => e.id.startsWith("app-");
 
+/** Subgrupos que o app sugeria antes da lista única e não são mais os dela. */
+const SUBGRUPOS_DE_ANTES = new Set(["Dorsal", "Meio das costas", "Trapézio", "Posterior", "Abdômen", "Oblíquo"]);
+
 /** Uma observação igual a uma destas foi o app que escreveu, não a pessoa. */
 const TEXTOS_DO_APP = new Set(ITENS.map((i) => i.obs));
 
@@ -146,8 +149,9 @@ function unificar(dados: Dados): Dados {
 
   const dela = dados.exercicios.filter((e) => !ehCopia(e));
   const subgrupo = subgrupoPara(dela);
-  const ehDela = (area: AreaEx, grupo: string) =>
-    dela.some((e) => e.area === area && partirSubgrupo(e.nome).grupo === grupo);
+  /** o subgrupo que o app deu à cópia, e que a pessoa não usa em nada dela */
+  const foiSugerido = (e: Exercicio, grupo: string) => ehCopia(e) && SUBGRUPOS_DE_ANTES.has(grupo)
+    && !dela.some((x) => x.area === e.area && partirSubgrupo(x.nome).grupo === grupo);
 
   const mesmoNome = (e: Exercicio, item: ItemBiblioteca) => grafia(partirSubgrupo(e.nome).nome) === grafia(item.nome);
   const preferencia = (e: Exercicio, item: ItemBiblioteca) =>
@@ -158,8 +162,9 @@ function unificar(dados: Dados): Dados {
     const curto = mesmoNome(e, item) ? item.nome : nome.trim();
     if (e.area !== item.area) return comSubgrupo(grupo ?? "", curto);
     // o subgrupo que ela escolheu fica; quem está solto, ou num que só o app usava, vai para o da lista única
-    const escolhido = grupo && (!ehCopia(e) || ehDela(e.area, grupo)) && grafia(grupo) !== grafia(subgrupo(item));
-    return comSubgrupo(escolhido ? grupo : subgrupo(item), curto);
+    const certo = subgrupo(item);
+    const fica = grupo && !foiSugerido(e, grupo) && grafia(grupo) !== grafia(certo);
+    return comSubgrupo(fica ? grupo : certo, curto);
   };
 
   const ficou = new Map<Exercicio, Exercicio>(); // cada um de antes → o que está no lugar dele

@@ -76,6 +76,7 @@ interface Dados {
   tema: TemaId;
   cores: Partial<Record<Tipo, string>>;  // sobrescreve a cor padrão do tema
   biblioteca?: string[];           // ids dos exercícios do app já entregues (§7.2)
+  unificado?: boolean;             // os repetidos do catálogo já foram juntados (§7.2)
 }
 ```
 
@@ -85,6 +86,7 @@ interface Dados {
 |---|---|---|
 | `localStorage` | `consistentfit-v1` | o objeto `Dados` |
 | `localStorage` | `consistentfit-ilegivel` | cópia intocada de dados que não puderam ser lidos |
+| `localStorage` | `consistentfit-antes-de-unificar` | cópia dos dados de antes de juntar os exercícios repetidos (§7.2) |
 | `localStorage` | `consistentfit-rascunho:<onde>` | treino em montagem ainda não salvo (§5) |
 | `localStorage` | `consistentfit-fundo` | a cor de fundo do tema, para pintar a tela antes de o app carregar (§11) |
 | IndexedDB | `consistentfit-fotos` | as fotos de execução e as miniaturas delas (§7.1) |
@@ -499,6 +501,9 @@ imagem do app (§7.2).
   tinha nome, mantém o de antes; se tem anotação ou foto, vira `Sem nome`.
 - O teclado só sobe sozinho num exercício novo: ao tocar num que já existe, ele
   cobriria o que se quer ver.
+- Se o nome digitado for outro jeito de dizer um exercício que já está no catálogo
+  (§7.2), avise embaixo do campo: `Já está na lista: Prancha frontal`, com a área
+  quando for outra. É só um aviso: quem quiser os dois pode ter.
 
 **Caixa de busca** no topo (só quando há exercícios): filtra pelo nome a cada
 tecla, **ignorando acento e maiúscula** e casando em qualquer parte do nome —
@@ -589,12 +594,13 @@ Na importação, só aceite `data:image/(jpeg|png|webp);base64,…` — o valor 
 `<img src>`; `svg` fica de fora de propósito.
 
 ### 7.2 Exercícios que vêm com o app
-São 86, com foco em polia, polia dupla, smith e halteres. Cada um tem id fixo, área,
-subgrupo sugerido, nome, **outros nomes** pelos quais é conhecido, o texto de como
-executar (a primeira frase diz o ajuste: altura da polia, ângulo do banco) e duas
-imagens, início e fim, em `public/exercicios`. As imagens saem de uma cena 3D
-própria (`estudio/`), sempre com o mesmo boneco, a seta do movimento, o ângulo do
-banco, a altura da polia e o músculo principal em vermelho.
+São 172, em todas as áreas: polia, polia dupla, smith, halteres, barra, máquinas,
+peso do corpo e mobilidade. Cada um tem id fixo, área, subgrupo, nome, **outros
+nomes** pelos quais é conhecido, o texto de como executar (a primeira frase diz a
+posição ou o ajuste: altura da polia, ângulo do banco) e duas imagens, início e fim,
+em `public/exercicios`. As imagens saem de uma cena 3D própria (`estudio/`), sempre com
+o mesmo boneco, a seta do movimento, o ângulo do banco, a altura da polia e o músculo
+principal em vermelho.
 
 **A entrega ao catálogo** acontece ao abrir o app, ao importar um backup e depois de
 "apagar tudo", e **uma vez só por exercício**: `biblioteca` guarda os ids já
@@ -604,22 +610,36 @@ sozinhos. Depois de entregue, é um exercício como outro qualquer.
 **Não repita o que a pessoa já cadastrou.** Compare o conjunto de palavras do nome,
 sem subgrupo, acento, plural, gênero, conectivos e ordem, e com equivalências
 (cabo = polia, barra guiada = smith, "de baixo para cima" = polia baixa…), contra o
-nome e os outros nomes. "Abdução com pé no cabo" é a "Abdução na polia"; "Corda", em
-tríceps, é o tríceps na polia com corda. Achado um igual, não acrescente nada: só
-preencha o texto se estiver vazio e ligue as imagens se ele não tiver foto. Na
-dúvida ("Supino inclinado", sem dizer o aparelho), **não** é igual: imagem errada no
-exercício da pessoa é pior do que um exercício a mais.
+nome e os outros nomes. "Abdução com pé no cabo" é a "Abdução em pé no cabo";
+"Corda", em tríceps, é o tríceps corda. O mesmo nome pode ser um exercício em cada
+área ("Remada alta na polia" em costas, com os cotovelos abertos, e em ombro, rente
+ao corpo): prefira o da área em que a pessoa o pôs. Achado um igual, não acrescente
+nada: só preencha o texto se estiver vazio e ligue as imagens se ele não tiver foto.
+Na dúvida ("Supino inclinado", sem dizer o aparelho), **não** é igual: imagem errada
+no exercício da pessoa é pior do que um exercício a mais.
 
-**Repetidos que já entraram:** quando a lista de outros nomes cresce, um exercício da
-pessoa pode passar a ser reconhecido depois da entrega. Ao abrir, junte os dois: fica
-o dela, com as imagens, e sai a cópia do app, só se ela estiver intocada (sem peso,
-foto ou texto mudado) e fora de qualquer treino.
+**Uma lista só, uma vez por catálogo** (`unificado`): antes da entrega, junte o que a
+pessoa tem repetido. De cada grupo de iguais fica um: o dela antes da cópia do app e,
+entre dois dela, o que está na área certa ou já tem o nome do app. Ele fica com o
+peso mais recente, as fotos de todos e a observação que a pessoa escreveu. O nome dela
+não muda, só ganha subgrupo se estava solto. **Os treinos e as marcações de feito
+passam para o nome que ficou**; texto livre e exercícios que o app não reconhece não
+são tocados. Como não tem volta, guarde antes uma cópia dos dados
+(`consistentfit-antes-de-unificar`); se algo falhar, abra com tudo como estava.
+
+**Repetidos que aparecerem depois:** quando a lista de outros nomes cresce, um
+exercício da pessoa pode passar a ser reconhecido depois da entrega. Ao abrir, junte os
+dois: fica o dela, com as imagens, e sai a cópia do app, só se ela estiver intocada
+(sem peso, foto ou texto mudado) e fora de qualquer treino.
 
 **Subgrupos:** use a grafia que a área já tem ("Posteriores", "Medio") antes de criar
-outra.
+outra, e trate como um só os que dizem o mesmo ("Dorsal" e "DORSAL (latíssimo)").
 
 **As imagens** aparecem lado a lado, `1. Início` e `2. Fim`, no alto da ficha de
-execução (§6) e no cartão de edição, que também permite tirá-las. Tocar abre o visor.
+execução (§6) e no cartão de edição. Lá, `Tirar estas imagens` e `Usar as imagens do
+app` as ligam e desligam em qualquer exercício que o app reconheça, tenha ele foto da
+pessoa ou não; só pergunte antes se o nome não for reconhecido, porque aí elas não
+voltam. Tocar abre o visor. Na miniatura da lista, quem está deitado aparece inteiro.
 Elas não contam no limite de fotos nem entram no backup: o exercício guarda só o
 `modelo`, que na importação precisa ser um id conhecido.
 
@@ -790,7 +810,7 @@ exercícios à parte. Guarda tudo na instalação, menos as imagens, e atende as
   `cache: "no-cache"`, senão valem os 10 minutos de cache do GitHub Pages.
 - **O resto vem do que está guardado**: os nomes levam o conteúdo (hash), então a
   cópia nunca está velha.
-- **As imagens dos exercícios** (uns 4 MB) são baixadas em segundo plano, quatro por
+- **As imagens dos exercícios** (uns 8 MB) são baixadas em segundo plano, quatro por
   vez, segundos depois de o app abrir; interrompido, continua na próxima vez. Ficam
   num depósito próprio, que só muda quando alguma imagem muda: versão nova do app não
   baixa tudo de novo.

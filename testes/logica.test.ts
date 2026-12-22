@@ -419,7 +419,7 @@ const antesDaListaUnica = (): Dados => ({
   biblioteca: ["puxada-aberta", "triceps-frances-polia", "afundo-halteres", "crucifixo-inverso-inclinado", "supino-reto-smith"],
   exercicios: [
     { id: "a", area: "triceps", nome: "[CABEÇA LONGA] Tríceps francês na polia", obs: "Cotovelo parado", modelo: "triceps-frances-polia" },
-    { id: "b", area: "triceps", nome: "   [CABEÇA LONGA] Extensão de tríceps acima da cabeça na polia", carga: "17 kg", cargaEm: "2026-12-01" },
+    { id: "b", area: "triceps", nome: "   [CABEÇA LONGA] Extensão de tríceps acima da cabeça na polia", carga: "20 kg", cargaEm: "2026-12-01" },
     { id: "app-puxada-aberta", area: "costas", nome: "[Dorsal] Puxada frontal aberta", carga: "50 kg", cargaEm: "2026-12-10", modelo: "puxada-aberta" },
     { id: "c", area: "costas", nome: "[DORSAL (latíssimo)] Puxada alta pronada (aberta) ", carga: "45 kg", cargaEm: "2026-11-01", fotos: ["f1"] },
     { id: "d", area: "inferiores", nome: "[Glúteo] Passada com halteres", modelo: "afundo-halteres", obs: ITENS.find((i) => i.id === "afundo-halteres")!.obs },
@@ -443,7 +443,7 @@ test("na primeira vez, os repetidos viram um só, e os treinos e as marcações 
   assert.equal(por("a"), undefined);
   assert.deepEqual(por("b"), {
     id: "b", area: "triceps", nome: "[CABEÇA LONGA] Extensão de tríceps acima da cabeça na polia",
-    obs: "Cotovelo parado", carga: "17 kg", cargaEm: "2026-12-01", modelo: "triceps-frances-polia",
+    obs: "Cotovelo parado", carga: "20 kg", cargaEm: "2026-12-01", modelo: "triceps-frances-polia",
   });
   // entre a pessoa e a cópia do app fica o dela, com o peso mais novo e só a foto dela
   assert.equal(por("app-puxada-aberta"), undefined);
@@ -472,6 +472,27 @@ test("a lista única corrige a figura trocada e não junta exercícios diferente
   assert.equal(new Set(presentes).size, presentes.length);
   assert.deepEqual(ITENS.map((i) => i.id).filter((i) => !presentes.includes(i)).sort(), ["afundo-halteres", "supino-reto-smith"]);
   assert.equal(d.exercicios.length, ITENS.length - 2 + 1);
+});
+
+test("na lista única, o subgrupo que a pessoa escolheu fica, e o que era só do app dá lugar ao novo", () => {
+  const copia = (id: string, grupo: string): Exercicio => {
+    const i = ITENS.find((x) => x.id === id)!;
+    return { id: `app-${id}`, area: i.area, nome: `${grupo}${i.nome}`, obs: i.obs, modelo: id };
+  };
+  const minha = { ...ex("[ESCAPULARES (TRAPÉZIO MÉDIO E ROMBOIDES)] Encolhimento na máquina", { area: "costas" }), id: "z" };
+  const com = (extra: Exercicio[]) => new Map(catalogo([
+    copia("remada-serrote", "[Dorsal] "), copia("pullover-halter", "[Meu grupo] "), copia("elevacao-lateral-halteres", "[Posterior] "),
+    copia("encolhimento-smith", "[Trapézio] "), copia("triceps-corda", ""), minha, ...extra,
+  ]).exercicios.map((e) => [e.id, partirSubgrupo(e.nome).grupo]));
+  const g = com([]);
+  assert.equal(g.get("app-remada-serrote"), "DORSAL (latíssimo)");
+  assert.equal(g.get("app-pullover-halter"), "Meu grupo");
+  assert.equal(g.get("app-elevacao-lateral-halteres"), "Lateral");
+  assert.equal(g.get("app-triceps-corda"), "CABEÇA LATERAL");
+  // só a grafia muda: os dois acabam no mesmo subgrupo, escrito como a pessoa escreveu
+  assert.equal(g.get("app-encolhimento-smith"), g.get("z"));
+  // o mesmo "[Dorsal]", se for a pessoa que usa, é dela
+  assert.equal(com([ex("[Dorsal] Meu exercício", { area: "costas" })]).get("app-remada-serrote"), "Dorsal");
 });
 
 test("juntar os repetidos acontece uma vez só, e o backup lembra disso", () => {
