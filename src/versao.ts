@@ -18,6 +18,9 @@ export function useVersaoNova(): boolean {
     let registro: ServiceWorkerRegistration | undefined;
 
     const perguntar = () => sw.controller?.postMessage("versao");
+    // as imagens dos exercícios são baixadas aos poucos, depois que o app já abriu
+    const pedirImagens = () => sw.controller?.postMessage("imagens");
+    const espera = setTimeout(pedirImagens, 4000);
     const ouvir = (e: MessageEvent) => {
       if (e.data?.versao) setNova(e.data.versao !== VERSAO);
     };
@@ -26,13 +29,16 @@ export function useVersaoNova(): boolean {
     };
 
     sw.addEventListener("controllerchange", perguntar);
+    sw.addEventListener("controllerchange", pedirImagens);
     sw.addEventListener("message", ouvir);
     document.addEventListener("visibilitychange", procurar);
     // sem suporte ou sem permissão, o app funciona como antes: só com internet
     sw.register("./sw.js", { updateViaCache: "none" }).then((r) => { registro = r; }, () => {});
 
     return () => {
+      clearTimeout(espera);
       sw.removeEventListener("controllerchange", perguntar);
+      sw.removeEventListener("controllerchange", pedirImagens);
       sw.removeEventListener("message", ouvir);
       document.removeEventListener("visibilitychange", procurar);
     };

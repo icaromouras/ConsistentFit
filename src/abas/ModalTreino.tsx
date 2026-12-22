@@ -10,6 +10,7 @@ import {
 import { useAoSair } from "../ganchos";
 import Icone from "../Icone";
 import FotosExercicio from "./FotosExercicio";
+import ImagensExecucao from "./ImagensExecucao";
 
 interface Props {
   titulo: string;
@@ -147,8 +148,8 @@ export default function ModalTreino({
   const linhas = texto.split("\n");
   const subgrupos = anunciosDeSubgrupo(linhas);
   const conta = progresso(texto, feitos ?? []);
-  /** tem algo para ver na execução: observação escrita ou foto */
-  const temDetalhe = (ex: Exercicio | undefined) => !!ex?.obs?.trim() || !!ex?.fotos?.length;
+  /** tem algo para ver na execução: observação escrita ou imagem */
+  const temDetalhe = (ex: Exercicio | undefined) => !!ex?.obs?.trim() || !!ex?.fotos?.length || !!ex?.modelo;
   const temCadastrado = linhas.some((l) => ehItem(l) && acharExercicio(partesDaLinha(l).nome));
 
   const peso = (ex: Exercicio, visivel: string) =>
@@ -407,11 +408,17 @@ export default function ModalTreino({
                 </p>
               )}
 
+              {detalhe.modelo && (
+                <div style={{ marginBottom: 12 }}>
+                  <ImagensExecucao modelo={detalhe.modelo} nome={partirSubgrupo(detalhe.nome).nome} />
+                </div>
+              )}
+
               {detalhe.obs?.trim() ? (
                 <p style={{ margin: 0, fontSize: 17, lineHeight: 1.55, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{detalhe.obs}</p>
               ) : (
                 <p style={{ ...est.dica, fontSize: 15 }}>
-                  {detalhe.fotos?.length
+                  {detalhe.fotos?.length || detalhe.modelo
                     ? "Sem observação escrita, só a imagem."
                     : fotosNaFicha
                       ? "Sem observação de execução. Guarde uma foto aqui mesmo, ou escreva em Treinos → Exercícios."

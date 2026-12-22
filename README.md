@@ -8,6 +8,7 @@ App de acompanhamento de treinos com foco em **consistência**: marque o que tre
 - **Treino do dia** — monte um treino para qualquer dia, com repetição (toda semana, a cada 15 dias ou todo mês). Dá para juntar exercícios do catálogo, treinos salvos inteiros e texto livre; o que já entrou fica marcado com ✓, e tocar de novo tira. Um treino em montagem não se perde ao trocar de dia, de aba ou ao fechar o app.
 - **Durante o treino** — a tela cheia mostra o treino separado por grupo muscular e subgrupo. Marque o que já foi feito, anote o **peso** de cada exercício (com a data) e toque no ⓘ, ou segure o dedo no exercício, para ver como se executa.
 - **Catálogo de exercícios** — em Treinos → Exercícios, por área: membros inferiores, core, peito, ombro, bíceps, tríceps, costas e mobilidade; os grupos ficam fechados e abrem com um toque. Cada exercício pode ter um **subgrupo** (`[Superior] Supino inclinado`), que vira uma seção em ordem alfabética; ao criar, os subgrupos que a área já tem aparecem como botões, e `+ novo` cria outro. Renomear um exercício atualiza os treinos que o usam.
+- **Exercícios que já vêm com o app** — 86, com foco em polia, polia dupla, smith e halteres, com e sem banco inclinado. Cada um tem uma imagem do início e outra do fim do movimento (altura da polia, ângulo do banco, direção, músculo em destaque) e um texto curto de como executar. Entram uma vez só no catálogo, sem repetir o que você já cadastrou; o que você excluir não volta.
 - **Fotos da execução** — até 6 por exercício (o ajuste do banco, a pegada, uma ilustração do movimento), no cadastro ou na hora do treino, pela câmera ou pela galeria. Tocar numa foto abre em tela cheia, e tocar de novo amplia. Elas são guardadas no tamanho da tela do iPhone: nítidas, sem pesar.
 - **Biblioteca de treinos** — treinos prontos, divididos em Força (peito, costas, ombro, bíceps, tríceps e membros inferiores), Core, Aeróbico, Mobilidade e **Combinado**. Um treino do dia vai para lá com **Guardar**.
 - **Resumo do mês** — dias treinados, comparação com o mesmo trecho do mês anterior, melhor sequência, barras por semana e totais por tipo.
@@ -57,6 +58,8 @@ Stack: Vite + React + TypeScript, sem outras dependências no app. Os testes rod
 | `src/dados.ts` | leitura e gravação, recorrência, renomeação, backup |
 | `src/treino-texto.ts`, `src/montagem.ts`, `src/areas.ts` | o treino como texto: ler, montar e agrupar |
 | `src/fotos.ts`, `src/fotos-db.ts` | redução das fotos, depósito e miniaturas |
+| `src/biblioteca.ts`, `src/biblioteca-itens.ts` | os exercícios que vêm com o app e como entram no catálogo |
+| `public/exercicios/`, `estudio/` | as imagens deles e a cena 3D que as gera |
 | `src/temas.ts`, `src/index.css` | cores, medidas e estilos |
 | `src/abas/` | as telas |
 | `PROMPT.md` | a especificação completa do app |

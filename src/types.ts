@@ -62,6 +62,8 @@ export interface Exercicio {
    * No arquivo de backup as fotos vão embutidas, como data URI.
    */
   fotos?: string[];
+  /** id do exercício do app (src/biblioteca-itens.ts) cujas imagens de início e fim ele mostra */
+  modelo?: string;
 }
 
 export type TemaId = "papel" | "carbono" | "nevoa" | "fita";
@@ -78,4 +80,6 @@ export interface Dados {
   anotacoes: string;
   tema: TemaId;
   cores: Cores;
+  /** ids dos exercícios do app já entregues ao catálogo; os que a pessoa excluir não voltam */
+  biblioteca?: string[];
 }

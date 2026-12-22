@@ -4,10 +4,13 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { existsSync, readdirSync } from "node:fs";
 import {
   anunciosDeSubgrupo, ehItem, indiceDoCatalogo, nomesDoTreino, partesDaLinha, partirSubgrupo, progresso,
 } from "../src/treino-texto.ts";
 import { agendadosNoDia, patchRepeticao, renomearExercicio, lerBackup, VAZIO } from "../src/dados.ts";
+import { chaveDoExercicio, comBiblioteca, itemEquivalente } from "../src/biblioteca.ts";
+import { ITENS } from "../src/biblioteca-itens.ts";
 import { inserirNoTexto, sugerirCategoria, tiposDoTexto } from "../src/areas.ts";
 import {
   abrirLinha, arrumarTexto, escreverLinha, juntarTreino, removerLinha, removerSecao, temTreino, textoDaLinha, tirarTreino,
@@ -256,4 +259,105 @@ test("cor personalizada extrema é ajustada para continuar legível como texto",
     // amarelo e azul-marinho na mesma célula: nenhum texto serve nos dois, então entra o halo
     assert.ok(textoSobre(["#ffff00", "#000080"], p).textShadow);
   }
+});
+
+/* ---------- os exercícios que vêm com o app ---------- */
+
+const catalogo = (exercicios: Exercicio[] = [], extra: Partial<Dados> = {}) => comBiblioteca({ ...VAZIO, exercicios, ...extra });
+const doApp = (id: string, d: Dados) => d.exercicios.filter((e) => e.modelo === id || itemEquivalente(e)?.id === id);
+
+test("a biblioteca não tem dois nomes para o mesmo exercício, e toda ela tem imagem e texto", () => {
+  const donos = new Map<string, string>();
+  for (const i of ITENS) {
+    for (const n of [i.nome, ...i.outros]) {
+      const k = chaveDoExercicio(n);
+      assert.ok(!donos.has(k) || donos.get(k) === i.id, `"${n}" (${i.id}) é igual a um nome de ${donos.get(k)}`);
+      donos.set(k, i.id);
+    }
+    for (const q of ["1", "2", "m"]) assert.ok(existsSync(`public/exercicios/${i.id}-${q}.webp`), `${i.id}-${q}`);
+    assert.ok(i.obs.length > 60 && i.obs.length < 330, `${i.id}: ${i.obs.length} letras`);
+    assert.ok(!i.nome.includes("—") && partesDaLinha(`- ${i.nome} — 3x10`).nome === i.nome);
+  }
+  assert.equal(readdirSync("public/exercicios").length, ITENS.length * 3);
+});
+
+test("a biblioteca entra uma vez só, e o que foi excluído não volta", () => {
+  const d = catalogo();
+  assert.equal(d.exercicios.length, ITENS.length);
+  assert.equal(new Set(d.exercicios.map((e) => e.id)).size, ITENS.length);
+  assert.equal(comBiblioteca(d), d);
+  const sem = { ...d, exercicios: d.exercicios.slice(1) };
+  assert.equal(comBiblioteca(sem), sem);
+  // um exercício acrescentado ao app no futuro entra sozinho
+  const antes = { ...sem, exercicios: sem.exercicios.filter((e) => e.modelo !== "face-pull"), biblioteca: d.biblioteca!.filter((i) => i !== "face-pull") };
+  assert.equal(comBiblioteca(antes).exercicios.length, sem.exercicios.length);
+});
+
+test("reconhece o que a pessoa já cadastrou, escrito do jeito dela", () => {
+  const casos: [Exercicio["area"], string, string][] = [
+    ["inferiores", "[Glúteo] Abdução com pé no cabo", "abducao-polia"],
+    ["inferiores", "bulgaro", "agachamento-bulgaro-halteres"],
+    ["inferiores", "[Quadríceps] AGACHAMENTO SMITH", "agachamento-smith"],
+    ["inferiores", "Hip thrust no smith", "elevacao-pelvica-smith"],
+    ["peito", "[Superior] Supino inclinado halter", "supino-inclinado-halteres"],
+    ["peito", "[Medio] Supino halteres", "supino-reto-halteres"],
+    ["peito", "Cross over", "crossover-media"],
+    ["costas", "Pulley frente", "puxada-aberta"],
+    ["costas", "Serrote", "remada-serrote"],
+    ["peito", "Pull over", "pullover-halter"],
+    ["triceps", "Corda", "triceps-corda"],
+    ["triceps", "Tríceps pulley", "triceps-barra-polia"],
+    ["biceps", "Martelo", "rosca-martelo-halteres"],
+    ["ombro", "Elevação Lateral", "elevacao-lateral-halteres"],
+  ];
+  for (const [area, nome, id] of casos) {
+    const d = catalogo([{ id: "meu", area, nome, carga: "20 kg" }]);
+    assert.equal(d.exercicios.length, ITENS.length, `${nome} foi repetido`);
+    assert.deepEqual(doApp(id, d).map((e) => e.id), ["meu"], nome);
+    assert.equal(d.exercicios[0].nome, nome);
+    assert.equal(d.exercicios[0].carga, "20 kg");
+    assert.equal(d.exercicios[0].modelo, id);
+  }
+});
+
+test("não confunde variações feitas em outro aparelho ou ângulo", () => {
+  const outros: [Exercicio["area"], string][] = [
+    ["peito", "[Superior] Supino inclinado"], ["peito", "[Medio] Supino reto"], ["peito", "[Medio] Flexão de braços"],
+    ["peito", "[Superior] Crossover"], ["inferiores", "Agachamento livre"], ["inferiores", "Stiff"], ["triceps", "Tríceps testa"],
+    ["inferiores", "Cadeira abdutora"], ["peito", "[Inferior] Supino declinado com halteres"], ["costas", "Remada curvada"],
+  ];
+  for (const [area, nome] of outros) assert.equal(itemEquivalente({ area, nome }), undefined, nome);
+});
+
+test("não mexe no que a pessoa escreveu nem troca as fotos dela", () => {
+  const meu = ex("[Medio] Supino reto com halteres", { obs: "Meu jeito", fotos: ["f-1"] });
+  const vazio = ex("[Medio] Crucifixo com halteres");
+  const d = catalogo([meu, vazio]);
+  assert.deepEqual(d.exercicios[0], { ...meu, modelo: undefined });
+  assert.equal(d.exercicios[1].modelo, "crucifixo-reto-halteres");
+  assert.ok(d.exercicios[1].obs);
+  assert.equal(d.exercicios[1].nome, vazio.nome);
+});
+
+test("os novos entram nos subgrupos que a pessoa já usa, com a grafia dela", () => {
+  const d = catalogo([ex("[medio] Flexão"), ex("[Posteriores] Mesa flexora", { area: "inferiores" }), ex("[Frontal] Meu", { area: "ombro" })]);
+  const nome = (id: string) => d.exercicios.find((e) => e.modelo === id)!.nome;
+  assert.equal(nome("supino-reto-smith"), "[medio] Supino reto no smith");
+  assert.equal(nome("stiff-halteres"), "[Posteriores] Stiff com halteres");
+  assert.equal(nome("desenvolvimento-smith"), "[Frontal] Desenvolvimento no smith");
+  assert.equal(nome("rosca-spider"), "Rosca spider no banco inclinado");
+});
+
+test("o backup leva o que já foi entregue e recusa imagem que não existe", () => {
+  const d = catalogo();
+  const sem = { ...d, exercicios: d.exercicios.slice(5) };
+  const volta = lerBackup(JSON.stringify({ dados: sem }))!.dados;
+  assert.equal(comBiblioteca(volta).exercicios.length, ITENS.length - 5);
+  assert.equal(volta.exercicios[0].modelo, sem.exercicios[0].modelo);
+  const falso = lerBackup(JSON.stringify({ dados: { ...VAZIO, exercicios: [{ ...ex("Meu"), modelo: "../x" }], biblioteca: ["nada", 3] } }))!.dados;
+  assert.equal(falso.exercicios[0].modelo, undefined);
+  assert.deepEqual(falso.biblioteca, []);
+  // backup de antes da biblioteca: ela entra na importação
+  const antigo = lerBackup(JSON.stringify({ dados: { ...VAZIO, exercicios: [ex("Meu")] } }))!.dados;
+  assert.equal(comBiblioteca(antigo).exercicios.length, ITENS.length + 1);
 });

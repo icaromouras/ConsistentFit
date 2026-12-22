@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# estúdio das imagens: o que ele gera antes de converter
+estudio/saida
+estudio/package-lock.json

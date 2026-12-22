@@ -8,11 +8,13 @@ import { exercicioVazio, nomeOuSemNome, uid } from "../dados";
 import {
   acharTrecho, chaveNome, emOrdem, normalizar, partirSubgrupo, partirSubgrupoEmEdicao, semNome,
 } from "../treino-texto";
+import { imagemDoApp } from "../biblioteca";
 import { useAcompanhar, useAoSair } from "../ganchos";
 import Icone from "../Icone";
 import AreaTexto from "./AreaTexto";
 import FotosExercicio from "./FotosExercicio";
 import FotoImg from "./FotoImg";
+import ImagensExecucao from "./ImagensExecucao";
 
 interface Props {
   exercicios: Exercicio[];
@@ -231,6 +233,17 @@ export default function Exercicios({ exercicios, hojeIso, addEx, upEx, renomearE
             style={est.input}
           />
         </label>
+        {e.modelo && (
+          <div style={{ marginBottom: 14 }}>
+            <ImagensExecucao modelo={e.modelo} nome={partirSubgrupo(edicao.nome).nome} />
+            <button
+              style={{ ...est.ghost, marginTop: 8 }}
+              onClick={() => confirm("Tirar as duas imagens deste exercício? Elas não voltam depois.") && upEx(e.id, { modelo: undefined })}
+            >
+              Tirar estas imagens
+            </button>
+          </div>
+        )}
         <label style={{ display: "block", marginBottom: 14 }}>
           <span style={{ ...est.dica, display: "block", marginBottom: 6 }}>Como executar</span>
           <AreaTexto
@@ -303,11 +316,11 @@ export default function Exercicios({ exercicios, hojeIso, addEx, upEx, renomearE
             {e.carga}
           </span>
         )}
-        {!!e.fotos?.length && (
+        {(!!e.fotos?.length || e.modelo) && (
           <FotoImg
-            foto={e.fotos[0]}
+            foto={e.fotos?.[0] ?? imagemDoApp(e.modelo!, "m")}
             mini
-            style={{ width: 40, height: 40, flexShrink: 0, objectFit: "cover", borderRadius: Math.max(4, tema.raioP - 4), border: `1px solid ${C.line}` }}
+            style={{ width: 52, height: 52, flexShrink: 0, objectFit: "cover", borderRadius: Math.max(4, tema.raioP - 4), border: `1px solid ${C.line}` }}
           />
         )}
       </button>

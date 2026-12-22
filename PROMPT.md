@@ -63,6 +63,7 @@ interface Exercicio   {
   carga?: string;        // "20 kg", "placa 5" — texto livre
   cargaEm?: string;      // "AAAA-MM-DD" em que a carga foi anotada
   fotos?: string[];      // ids das fotos da execução no IndexedDB (§7.1)
+  modelo?: string;       // exercício do app cujas imagens ele mostra (§7.2)
 }
 
 interface Dados {
@@ -74,6 +75,7 @@ interface Dados {
   anotacoes: string;
   tema: TemaId;
   cores: Partial<Record<Tipo, string>>;  // sobrescreve a cor padrão do tema
+  biblioteca?: string[];           // ids dos exercícios do app já entregues (§7.2)
 }
 ```
 
@@ -87,6 +89,7 @@ interface Dados {
 | `localStorage` | `consistentfit-fundo` | a cor de fundo do tema, para pintar a tela antes de o app carregar (§11) |
 | IndexedDB | `consistentfit-fotos` | as fotos de execução e as miniaturas delas (§7.1) |
 | Cache Storage | `consistentfit-<versão>` | o próprio app, para abrir sem internet (§11) |
+| Cache Storage | `consistentfit-imagens-<hash>` | as imagens dos exercícios do app (§7.2, §11) |
 
 ### Regras de gravação
 
@@ -479,7 +482,8 @@ embaixo do dedo. Um subgrupo digitado com outra grafia (`gluteo`) adota a que a
 Um exercício tem **nome**, **como executar** (opcional; é o que aparece na ficha
 da §6), **peso da última vez** (texto livre, com a data em que foi anotado) e
 **fotos** (§7.1). O peso é o mesmo visto e editado na tela cheia do treino. Na
-lista, aparece à direita do nome, com a miniatura da primeira foto.
+lista, aparece à direita do nome, com a miniatura da primeira foto ou, sem foto, da
+imagem do app (§7.2).
 
 - O **nome só vai para o catálogo ao terminar** (Pronto, abrir outro cartão ou sair
   da tela): assim o cartão não salta de seção a cada letra, e a troca chega
@@ -576,6 +580,36 @@ volta. Setas quando há mais de uma. `Fechar`, ou tocar fora da foto, fecha.
 
 Na importação, só aceite `data:image/(jpeg|png|webp);base64,…` — o valor acaba num
 `<img src>`; `svg` fica de fora de propósito.
+
+### 7.2 Exercícios que vêm com o app
+São 86, com foco em polia, polia dupla, smith e halteres. Cada um tem id fixo, área,
+subgrupo sugerido, nome, **outros nomes** pelos quais é conhecido, o texto de como
+executar (a primeira frase diz o ajuste: altura da polia, ângulo do banco) e duas
+imagens, início e fim, em `public/exercicios`. As imagens saem de uma cena 3D
+própria (`estudio/`), sempre com o mesmo boneco, a seta do movimento, o ângulo do
+banco, a altura da polia e o músculo principal em vermelho.
+
+**A entrega ao catálogo** acontece ao abrir o app, ao importar um backup e depois de
+"apagar tudo", e **uma vez só por exercício**: `biblioteca` guarda os ids já
+entregues. O que a pessoa excluir não volta; os que o app ganhar no futuro entram
+sozinhos. Depois de entregue, é um exercício como outro qualquer.
+
+**Não repita o que a pessoa já cadastrou.** Compare o conjunto de palavras do nome,
+sem subgrupo, acento, plural, gênero, conectivos e ordem, e com equivalências
+(cabo = polia, barra guiada = smith, "de baixo para cima" = polia baixa…), contra o
+nome e os outros nomes. "Abdução com pé no cabo" é a "Abdução na polia"; "Corda", em
+tríceps, é o tríceps na polia com corda. Achado um igual, não acrescente nada: só
+preencha o texto se estiver vazio e ligue as imagens se ele não tiver foto. Na
+dúvida ("Supino inclinado", sem dizer o aparelho), **não** é igual: imagem errada no
+exercício da pessoa é pior do que um exercício a mais.
+
+**Subgrupos:** use a grafia que a área já tem ("Posteriores", "Medio") antes de criar
+outra.
+
+**As imagens** aparecem lado a lado, `1. Início` e `2. Fim`, no alto da ficha de
+execução (§6) e no cartão de edição, que também permite tirá-las. Tocar abre o visor.
+Elas não contam no limite de fotos nem entram no backup: o exercício guarda só o
+`modelo`, que na importação precisa ser um id conhecido.
 
 ## 8. Aba Ano
 
@@ -735,15 +769,19 @@ Estas medidas valem para **toda** tela, nos quatro temas, a 390 e a 320px:
   o app carregar.
 
 ### Abrir sem internet e trocar de versão
-Um _service worker_ gerado na compilação (sem biblioteca) recebe três constantes: a
-versão, o `index.html` e a **lista exata** dos arquivos compilados. Guarda tudo na
-instalação e atende assim:
+Um _service worker_ gerado na compilação (sem biblioteca) recebe a versão, o
+`index.html` e a **lista exata** dos arquivos compilados, com as imagens dos
+exercícios à parte. Guarda tudo na instalação, menos as imagens, e atende assim:
 
 - **A página vem da rede**, com a cópia guardada na falta dela: sem internet, com o
   site fora do ar (404, 500) ou depois de 1,5 s de sinal ruim. Peça com
   `cache: "no-cache"`, senão valem os 10 minutos de cache do GitHub Pages.
 - **O resto vem do que está guardado**: os nomes levam o conteúdo (hash), então a
   cópia nunca está velha.
+- **As imagens dos exercícios** (uns 4 MB) são baixadas em segundo plano, quatro por
+  vez, segundos depois de o app abrir; interrompido, continua na próxima vez. Ficam
+  num depósito próprio, que só muda quando alguma imagem muda: versão nova do app não
+  baixa tudo de novo.
 - **A cópia guardada pode falhar ou travar**: o iPhone às vezes derruba o
   armazenamento de um app que ficou em segundo plano. Trate a cópia e a rede como
   duas tentativas independentes; basta uma dar certo para o app abrir.

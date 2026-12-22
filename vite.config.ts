@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
@@ -16,10 +17,16 @@ const semInternet = (): Plugin => ({
       .filter((f) => f.isFile() && f.name !== 'index.html' && f.name !== 'sw.js')
       .map((f) => relative(saida, join(f.parentPath, f.name)).replaceAll('\\', '/'))
       .sort()
+    const ehImagem = (a: string) => a.startsWith('exercicios/')
+    const imagens = arquivos.filter(ehImagem)
+    const conteudo = createHash('sha256')
+    for (const a of imagens) conteudo.update(a).update(readFileSync(join(saida, a)))
     const constantes = {
       VERSAO,
+      VERSAO_IMAGENS: conteudo.digest('hex').slice(0, 12),
+      IMAGENS: imagens,
       PAGINA: readFileSync(join(saida, 'index.html'), 'utf8'),
-      ARQUIVOS: arquivos,
+      ARQUIVOS: arquivos.filter((a) => !ehImagem(a)),
     }
     writeFileSync(join(saida, 'sw.js'), [
       ...Object.entries(constantes).map(([nome, valor]) => `const ${nome} = ${JSON.stringify(valor)};`),

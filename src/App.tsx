@@ -6,6 +6,7 @@ import {
   KEY, VAZIO, baixarArquivo, carregar, dadosIlegiveis, esquecerIlegiveis,
   parseIso, renomearExercicio, salvar, treinou,
 } from "./dados";
+import { comBiblioteca } from "./biblioteca";
 import { MAX_FOTOS } from "./fotos";
 import {
   ajustarFotos, apagarFotos, coletarLixo, ehDataUri, fotosDe, guardarFoto, internalizarFotos,
@@ -389,7 +390,7 @@ export default function App() {
             dados={dados}
             importar={async (d) => {
               // as fotos do arquivo vão para o depósito antes de os dados trocarem
-              const { dados: novo, perdidas } = await internalizarFotos(d);
+              const { dados: novo, perdidas } = await internalizarFotos(comBiblioteca(d));
               const antigas = fotosDe(dadosRef.current);
               salvar(novo); // se não couber, falha aqui, com os dados de antes ainda no lugar
               setSel(null);
@@ -407,7 +408,7 @@ export default function App() {
               esquecerIlegiveis();
               setIlegivel(false);
               // preferências de aparência não são dados de treino: sobrevivem ao "apagar tudo"
-              mudar((d) => ({ ...VAZIO, tema: d.tema, cores: d.cores }));
+              mudar((d) => comBiblioteca({ ...VAZIO, tema: d.tema, cores: d.cores }));
             }}
           />
         )}

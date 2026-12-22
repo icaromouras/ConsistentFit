@@ -1,4 +1,5 @@
 import type { Agendamento, AreaEx, Cat, Cores, Dados, DiaInfo, Exercicio, Repet, TemaId, Tipo, TreinoSalvo } from "./types";
+import { comBiblioteca, itemDaBiblioteca } from "./biblioteca.ts";
 import { EH_FOTO, LIMITE_FOTO_CHARS, MAX_FOTOS } from "./fotos.ts";
 import {
   chaveNome, ehItem, indiceDoCatalogo, partesDaLinha, partirSubgrupoEmEdicao, semNome, trocarNomeDaLinha,
@@ -56,6 +57,7 @@ function interpretar(raw: string): Dados {
   if (!ehObj(d.dias)) d.dias = {};
   if (!Array.isArray(d.agendamentos)) d.agendamentos = [];
   if (!Array.isArray(d.salvos)) d.salvos = [];
+  if (!Array.isArray(d.biblioteca)) d.biblioteca = undefined;
   // o app pode ter fechado no meio de um cadastro: o cartão em branco sai, o que tem conteúdo ganha título
   d.exercicios = (Array.isArray(d.exercicios) ? d.exercicios : [])
     .filter((e) => !exercicioVazio(e))
@@ -63,7 +65,10 @@ function interpretar(raw: string): Dados {
   return d;
 }
 
-export function carregar(): Dados {
+/** O que está gravado, já com os exercícios que vêm com o app. */
+export const carregar = (): Dados => comBiblioteca(lerGravado());
+
+function lerGravado(): Dados {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
@@ -367,11 +372,17 @@ export function lerBackup(texto: string): ResultadoImport | null {
         // a data só faz sentido acompanhando uma carga
         cargaEm: carga && typeof e.cargaEm === "string" && CHAVE_DIA.test(e.cargaEm) ? e.cargaEm : undefined,
         fotos: fotos.length ? fotos : undefined,
+        modelo: typeof e.modelo === "string" ? itemDaBiblioteca(e.modelo)?.id : undefined,
       };
       if (exercicioVazio(lido)) descartados++;
       else exercicios.push({ ...lido, id: idUnico(e.id) });
     });
   }
+
+  // só os ids que existem; sem a lista (backup antigo), quem importa entrega a biblioteca de novo
+  const biblioteca = Array.isArray(raiz.biblioteca)
+    ? raiz.biblioteca.filter((i): i is string => typeof i === "string" && !!itemDaBiblioteca(i))
+    : undefined;
 
   const cores: Cores = {};
   if (ehObj(raiz.cores)) {
@@ -391,6 +402,7 @@ export function lerBackup(texto: string): ResultadoImport | null {
       anotacoes: typeof raiz.anotacoes === "string" ? raiz.anotacoes : "",
       tema: TEMAS_VALIDOS.includes(raiz.tema as TemaId) ? (raiz.tema as TemaId) : "papel",
       cores,
+      biblioteca,
     },
     resumo: {
       dias: Object.values(dias).filter(treinou).length,

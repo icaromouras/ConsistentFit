@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useTema } from "../tema-ctx";
+import { ehDoApp, enderecoDaImagem } from "../biblioteca";
 import { fotoEmMemoria, lerFoto, lerMini, miniEmMemoria } from "../fotos-db";
 
 interface Props {
-  /** referência guardada em `Exercicio.fotos`: id do depósito, ou um data URI antigo */
+  /** uma foto da pessoa (id do depósito, ou um data URI antigo) ou uma imagem do app */
   foto: string;
   alt?: string;
   style?: React.CSSProperties;
@@ -11,12 +12,35 @@ interface Props {
   mini?: boolean;
 }
 
+/** A imagem de uma referência, venha ela com o app ou do depósito de fotos. */
+export default function FotoImg(props: Props) {
+  return ehDoApp(props.foto) ? <ImagemDoApp key={props.foto} {...props} /> : <FotoGuardada {...props} />;
+}
+
+function ImagemDoApp({ foto, alt = "", style, mini }: Props) {
+  const { C } = useTema();
+  const [falhou, setFalhou] = useState(false);
+  if (!falhou) {
+    return <img src={enderecoDaImagem(foto)} alt={alt} style={style} loading={mini ? "lazy" : undefined} decoding="async" onError={() => setFalhou(true)} />;
+  }
+  return (
+    <span
+      style={{
+        background: C.deep, color: C.soft, fontSize: 14, lineHeight: 1.35, textAlign: "center", ...style,
+        display: "flex", alignItems: "center", justifyContent: "center",
+      }}
+    >
+      {!mini && "Esta imagem precisa de internet na primeira vez"}
+    </span>
+  );
+}
+
 /**
  * A foto de uma referência. As fotos moram no IndexedDB, que só se lê de forma
  * assíncrona: até chegar, desenha uma caixa do mesmo tamanho (sem pulo de
  * layout). Miniaturas esperam chegar perto da tela para serem lidas.
  */
-export default function FotoImg({ foto, alt = "", style, mini }: Props) {
+function FotoGuardada({ foto, alt = "", style, mini }: Props) {
   const { C } = useTema();
   const emMemoria = mini ? miniEmMemoria : fotoEmMemoria;
   const [src, setSrc] = useState<string | null>(() => emMemoria(foto));
