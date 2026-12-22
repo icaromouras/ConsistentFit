@@ -8,7 +8,7 @@ import {
 } from "./dados";
 import { MAX_FOTOS } from "./fotos";
 import {
-  apagarFotos, coletarLixo, ehDataUri, fotosDe, guardarFoto, internalizarFotos,
+  ajustarFotos, apagarFotos, coletarLixo, ehDataUri, fotosDe, guardarFoto, internalizarFotos,
   limparFotos, mensagemDeFalha, novoIdFoto,
 } from "./fotos-db";
 import { esquecerRascunhos, rolagemSuave, useHoje } from "./ganchos";
@@ -202,6 +202,7 @@ export default function App() {
         }
         // com dados que não se conseguiu ler, as fotos parecem sem dono mas não são: não varre
         if (dadosIlegiveis() === null) await coletarLixo(new Set(fotosDe(dadosRef.current)));
+        await ajustarFotos(fotosDe(dadosRef.current));
       } catch {
         // sem IndexedDB: as fotos antigas seguem aparecendo pelo próprio data URI
       }
@@ -392,6 +393,7 @@ export default function App() {
               esquecerRascunhos();
               // só agora, com o novo já gravado, as fotos de antes ficaram sem dono
               apagarFotos(antigas).catch(() => {});
+              ajustarFotos(fotosDe(novo)).catch(() => {});
               return perdidas;
             }}
             apagarTudo={() => {

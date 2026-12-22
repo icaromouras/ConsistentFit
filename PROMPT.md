@@ -85,7 +85,7 @@ interface Dados {
 | `localStorage` | `consistentfit-ilegivel` | cópia intocada de dados que não puderam ser lidos |
 | `localStorage` | `consistentfit-rascunho:<onde>` | treino em montagem ainda não salvo (§5) |
 | `localStorage` | `consistentfit-fundo` | a cor de fundo do tema, para pintar a tela antes de o app carregar (§11) |
-| IndexedDB | `consistentfit-fotos` | as fotos de execução (§7.1) |
+| IndexedDB | `consistentfit-fotos` | as fotos de execução e as miniaturas delas (§7.1) |
 | Cache Storage | `consistentfit-<versão>` | o próprio app, para abrir sem internet (§11) |
 
 ### Regras de gravação
@@ -522,20 +522,29 @@ exercício guarda só a **referência**: `fotos?: string[]` é uma lista de ids.
   segundo plano, às vezes sem avisar. Uma falha que não seja de espaço abre outra
   conexão e tenta mais uma vez — por isso toda operação precisa poder se repetir
   sem efeito dobrado.
-- **Redução antes de guardar.** Desenhe num `canvas` com o lado maior em
-  **1600px** (sobre fundo branco: o JPEG não tem transparência) e exporte JPEG
-  tentando `0.85 → 0.76 → 0.66 → 0.55` até o data URI caber em ~450 mil
-  caracteres. Muita foto de execução é um infográfico com texto miúdo, que a
-  1000px fica ilegível. Uma foto de celular de 2 MB vira ~400 KB.
+- **O tamanho é o da tela do iPhone, sem sobra.** Desenhe num `canvas` com o lado
+  maior em **1320px**, a largura do maior modelo (sobre fundo branco: o JPEG não
+  tem transparência; com `imageSmoothingQuality = "high"`), e exporte JPEG tentando
+  `0.72 → 0.62 → 0.52` até o data URI caber em ~280 mil caracteres. Uma foto de
+  celular de 3 MB vira 150 a 200 KB. Comparadas naquela tela, 1320 e 1600px não se
+  distinguem, nem ampliadas, e a menor pesa metade; a 1000px, o texto miúdo de um
+  infográfico já sofre. Solte a memória do canvas ao terminar
+  (`width = height = 0`): o iPhone limita a soma deles.
 - **Miniaturas de verdade nas listas.** Uma foto inteira aberta num quadrado de
-  40px custa uns 7 MB de memória; com dezenas de exercícios fotografados, isso
-  derruba um celular. Gere uma versão de ~264px, **uma de cada vez**, só quando a
-  imagem chegar perto da tela, e guarde-a em memória. Das fotos inteiras, mantenha
-  só as últimas 8.
+  40px custa uns 5 MB de memória; com dezenas de exercícios fotografados, isso
+  derruba um celular. Gere uma versão de ~264px, **uma de cada vez**, e guarde-a no
+  depósito ao lado da foto (chave `<id>:mini`): feita uma vez, a lista nunca mais
+  abre a foto inteira. Em memória, das fotos inteiras, mantenha só as últimas 8.
+- **Fotos maiores que o necessário** — guardadas por uma versão antiga do app ou
+  vindas de um backup — são reduzidas em segundo plano na abertura e depois de
+  importar, uma a uma, junto com a miniatura e **na mesma transação**: ou tudo fica
+  gravado, ou a foto continua como estava. Fechar o app no meio não perde nada.
+  Antes de gravar, confira se a foto ainda existe: ela pode ter sido apagada nesse
+  meio-tempo.
 - **Quem apaga o quê.** Apagar uma foto, excluir o exercício, "apagar tudo" e
-  importar um backup removem as fotos do depósito. Na abertura, uma **faxina**
-  varre ids que nenhum exercício referencia (sobra de gravação interrompida) —
-  sem nunca tocar nos ids gravados na sessão corrente.
+  importar um backup removem do depósito as fotos e as miniaturas delas. Na
+  abertura, uma **faxina** varre ids que nenhum exercício referencia (sobra de
+  gravação interrompida) — sem nunca tocar nos ids gravados na sessão corrente.
 - **Migração.** Uma referência que comece com `data:` é o formato antigo: continua
   aparecendo normalmente e, na abertura, é gravada no depósito e trocada pelo id
   (só depois de gravada).
@@ -546,8 +555,8 @@ exercício guarda só a **referência**: `fotos?: string[]` é uma lista de ids.
   aparelho diz isso, em vez de ficar em branco.
 
 **O backup continua sendo um arquivo só.** Ao exportar, as fotos são lidas do
-depósito e **embutidas** como data URI em `exercicios[].fotos`; as que não puderem
-ser lidas são contadas e avisadas. Ao importar, cada data URI é gravada no depósito
+depósito e **embutidas** como data URI em `exercicios[].fotos` (sem as miniaturas,
+que se refazem); as que não puderem ser lidas são contadas e avisadas. Ao importar, cada data URI é gravada no depósito
 e vira referência (uma foto que não couber é largada e contada, sem derrubar a
 importação).
 

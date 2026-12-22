@@ -1,5 +1,5 @@
 import type { Dados } from "./types";
-import { bytesDaFoto, miniaturaDe } from "./fotos.ts";
+import { ajustarFoto, bytesDaFoto } from "./fotos.ts";
 
 /**
  * Depósito das fotos de execução, no IndexedDB.
@@ -13,6 +13,9 @@ import { bytesDaFoto, miniaturaDe } from "./fotos.ts";
  * Referências no formato antigo — o próprio data URI — continuam válidas:
  * aparecem normalmente e são migradas para cá na abertura do app.
  *
+ * Ao lado de cada foto fica a miniatura dela, para as listas: abrir a foto
+ * inteira só para desenhar um quadradinho custa uns 5 MB de memória cada.
+ *
  * O backup segue o mesmo formato de sempre, com os data URIs embutidos
  * (`embutirFotos` / `internalizarFotos`), então arquivos antigos e novos se
  * leem entre si.
@@ -20,11 +23,13 @@ import { bytesDaFoto, miniaturaDe } from "./fotos.ts";
 
 const NOME_DB = "consistentfit-fotos";
 const LOJA = "fotos";
+const SUFIXO_MINI = ":mini";
+const chaveMini = (id: string) => id + SUFIXO_MINI;
 
 /** Fotos inteiras lidas por último: só o bastante para passar de uma à outra no visor sem piscar. */
 const cache = new Map<string, string>();
 const MAX_CACHE = 8;
-/** Miniaturas já feitas nesta sessão (uns 20 KB cada). */
+/** Miniaturas já lidas nesta sessão (uns 20 KB cada). */
 const minis = new Map<string, string>();
 /** Tamanho de cada foto já vista, em caracteres do data URI. */
 const tamanhos = new Map<string, number>();
@@ -128,49 +133,104 @@ export async function guardarFoto(id: string, dataUri: string): Promise<void> {
   lembrar(id, dataUri);
 }
 
+/** O que está guardado sob uma chave; null se não houver nada ou se o depósito falhar. */
+async function ler(chave: string): Promise<string | null> {
+  const dado = await transacao<unknown>("readonly", (l) => {
+    const req = l.get(chave);
+    return () => req.result;
+  }).catch(() => null);
+  return typeof dado === "string" ? dado : null;
+}
+
+const chavesGuardadas = (): Promise<string[]> =>
+  transacao("readonly", (l) => {
+    const req = l.getAllKeys();
+    return () => req.result.map(String);
+  });
+
 /** Devolve o data URI da referência, ou null se ela não existir mais. */
 export async function lerFoto(ref: string): Promise<string | null> {
-  if (ehDataUri(ref)) return ref;
-  const guardada = cache.get(ref);
-  if (guardada) return guardada;
+  const emMemoria = fotoEmMemoria(ref);
+  if (emMemoria) return emMemoria;
+  const guardada = await ler(ref);
+  if (guardada) lembrar(ref, guardada);
+  return guardada;
+}
+
+/**
+ * Faz a miniatura de uma foto e a guarda ao lado dela. De passagem, troca pela
+ * versão do tamanho do iPhone a foto que veio maior. As duas entram na mesma
+ * transação: ou tudo fica gravado, ou a foto continua exatamente como estava.
+ */
+async function ajustar(ref: string): Promise<string | null> {
+  const cheia = await lerFoto(ref);
+  if (!cheia) return null;
   try {
-    const dado = await transacao<unknown>("readonly", (l) => {
-      const req = l.get(ref);
-      return () => req.result;
-    });
-    if (typeof dado !== "string") return null;
-    lembrar(ref, dado);
-    return dado;
+    const { mini, menor } = await ajustarFoto(cheia);
+    if (!ehDataUri(ref)) await gravarAjuste(ref, mini, menor).catch(() => {}); // sem espaço: refaz na próxima vez
+    return mini;
   } catch {
-    return null;
+    return cheia; // este navegador não reduz esta imagem: mostra ela mesma
   }
 }
 
-let filaDeMinis: Promise<unknown> = Promise.resolve();
+async function gravarAjuste(id: string, mini: string, menor: string | null) {
+  const gravou = await transacao("readwrite", (l) => {
+    // ela pode ter sido apagada enquanto era ajustada: não a traz de volta
+    const existe = l.getKey(id);
+    existe.onsuccess = () => {
+      if (existe.result === undefined) return;
+      l.put(mini, chaveMini(id));
+      if (menor) l.put(menor, id);
+    };
+    return () => existe.result !== undefined;
+  });
+  if (gravou && menor) lembrar(id, menor);
+}
+
+let filaDeAjustes: Promise<unknown> = Promise.resolve();
 const minisPedidas = new Map<string, Promise<string | null>>();
 
 /**
- * Miniatura da foto, feita na primeira vez que ela aparece numa lista. Uma de
- * cada vez: abrir dezenas de fotos inteiras ao mesmo tempo é o que derruba um
- * celular com pouca memória.
+ * Miniatura de uma foto. A que ainda não existe é feita aqui, uma de cada vez:
+ * abrir dezenas de fotos inteiras ao mesmo tempo é o que derruba um celular com
+ * pouca memória.
  */
 export function lerMini(ref: string): Promise<string | null> {
-  const pronta = minis.get(ref);
-  if (pronta) return Promise.resolve(pronta);
+  const emMemoria = miniEmMemoria(ref);
+  if (emMemoria) return Promise.resolve(emMemoria);
   const pedida = minisPedidas.get(ref);
   if (pedida) return pedida;
 
-  const nova = filaDeMinis.then(async () => {
-    const cheia = await lerFoto(ref);
-    if (!cheia) return null;
-    const mini = await miniaturaDe(cheia).catch(() => cheia);
-    minis.set(ref, mini);
+  const nova = (async () => {
+    const guardada = ehDataUri(ref) ? null : await ler(chaveMini(ref));
+    const mini = guardada ?? (await proximoDaFila(() => ajustar(ref)));
+    if (mini) minis.set(ref, mini);
     return mini;
-  });
-  filaDeMinis = nova;
+  })();
   minisPedidas.set(ref, nova);
   nova.finally(() => minisPedidas.delete(ref));
   return nova;
+}
+
+function proximoDaFila<T>(tarefa: () => Promise<T>): Promise<T> {
+  const vez = filaDeAjustes.then(tarefa);
+  filaDeAjustes = vez.catch(() => {});
+  return vez;
+}
+
+/**
+ * Ajusta em segundo plano as fotos que ainda não passaram por isso: as guardadas
+ * por versões antigas do app e as que chegam num backup. Cada uma passa uma vez
+ * só; fechar o app no meio não perde nada, o resto fica para a próxima abertura.
+ */
+export async function ajustarFotos(refs: string[]): Promise<void> {
+  const prontas = new Set(await chavesGuardadas());
+  for (const ref of refs) {
+    if (ehDataUri(ref) || prontas.has(chaveMini(ref))) continue;
+    await lerMini(ref);
+    await new Promise((ok) => setTimeout(ok, 50)); // deixa a tela responder entre uma e outra
+  }
 }
 
 /** Leitura síncrona do que já está em memória — para o primeiro desenho não piscar. */
@@ -186,7 +246,10 @@ export async function apagarFotos(refs: string[]): Promise<void> {
     tamanhos.delete(i);
   });
   await transacao("readwrite", (l) => {
-    ids.forEach((i) => l.delete(i));
+    ids.forEach((i) => {
+      l.delete(i);
+      l.delete(chaveMini(i));
+    });
     return () => undefined;
   });
 }
@@ -228,11 +291,8 @@ export async function tamanhoDasFotos(refs: string[]): Promise<number> {
  * interrompida, de um backup substituído...). Nunca toca nas gravadas agora.
  */
 export async function coletarLixo(referenciadas: Set<string>): Promise<void> {
-  const chaves = await transacao("readonly", (l) => {
-    const req = l.getAllKeys();
-    return () => req.result;
-  });
-  await apagarFotos(chaves.map(String).filter((k) => !referenciadas.has(k) && !recentes.has(k)));
+  const donos = new Set((await chavesGuardadas()).map((k) => (k.endsWith(SUFIXO_MINI) ? k.slice(0, -SUFIXO_MINI.length) : k)));
+  await apagarFotos([...donos].filter((id) => !referenciadas.has(id) && !recentes.has(id)));
 }
 
 /**

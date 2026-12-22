@@ -14,7 +14,7 @@ interface Props {
 /**
  * A foto de uma referência. As fotos moram no IndexedDB, que só se lê de forma
  * assíncrona: até chegar, desenha uma caixa do mesmo tamanho (sem pulo de
- * layout). Miniaturas esperam chegar perto da tela para serem feitas.
+ * layout). Miniaturas esperam chegar perto da tela para serem lidas.
  */
 export default function FotoImg({ foto, alt = "", style, mini }: Props) {
   const { C } = useTema();

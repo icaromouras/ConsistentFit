@@ -412,7 +412,7 @@ export default function ModalTreino({
               ) : (
                 <p style={{ ...est.dica, fontSize: 15 }}>
                   {detalhe.fotos?.length
-                    ? "Sem observação escrita: a foto abaixo é o lembrete."
+                    ? "Sem observação escrita, só a imagem."
                     : fotosNaFicha
                       ? "Sem observação de execução. Guarde uma foto aqui mesmo, ou escreva em Treinos → Exercícios."
                       : "Sem observação de execução. Você pode escrever uma em Treinos → Exercícios."}

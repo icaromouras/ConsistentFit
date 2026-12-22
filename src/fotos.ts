@@ -3,19 +3,23 @@
  * guardada (src/fotos-db.ts). Uma foto de celular tem 2 a 5 MB; guardá-la crua
  * encheria o armazenamento e deixaria o backup gigante.
  *
- * O teto é generoso de propósito: muita foto de execução é uma ilustração ou
- * infográfico com texto miúdo, que fica ilegível a 1000 px. 1600 px no lado
- * maior ainda é leve (algumas centenas de KB) e o texto continua lendo.
+ * A medida é a tela onde o app é usado: 1320 px é a largura do maior iPhone.
+ * Comparadas nessa tela, 1320 e 1600 px não se distinguem, nem ampliadas no
+ * visor, e a menor pesa metade. A 1000 px, o texto miúdo de um infográfico já
+ * sofre.
  */
 
 /** Teto de fotos por exercício. */
 export const MAX_FOTOS = 6;
 
-const LADO_MAX = 1600;
+const LADO_MAX = 1320;
 /** Alvo de tamanho do data URI, em caracteres (≈ 3/4 disso em bytes de JPEG). */
-const ALVO_CHARS = 450_000;
+const ALVO_CHARS = 280_000;
 /** Qualidades tentadas, da melhor para a pior, até caber no alvo. */
-const QUALIDADES = [0.85, 0.76, 0.66, 0.55];
+const QUALIDADES = [0.72, 0.62, 0.52];
+
+/** Lado menor da miniatura: cobre o maior quadrado em que ela aparece, em tela de alta densidade. */
+const LADO_MINI = 264;
 
 /** Formatos aceitos de volta na importação de um backup (svg fica de fora de propósito). */
 export const EH_FOTO = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
@@ -24,8 +28,13 @@ export const LIMITE_FOTO_CHARS = 1_000_000;
 
 export class ErroFoto extends Error {}
 
-/** A imagem redesenhada na escala pedida (nunca ampliada); null se o navegador não desenhar. */
-function desenhar(img: HTMLImageElement, escala: number): HTMLCanvasElement | null {
+const maiorLado = (img: HTMLImageElement) => Math.max(img.naturalWidth, img.naturalHeight);
+
+/**
+ * A imagem em JPEG na escala pedida (nunca ampliada), na melhor das qualidades
+ * que couber em `alvo` caracteres. null se este navegador não souber fazer isso.
+ */
+function emJpeg(img: HTMLImageElement, escala: number, qualidades: number[], alvo = Infinity): string | null {
   const e = Math.min(1, escala);
   const tela = document.createElement("canvas");
   tela.width = Math.max(1, Math.round(img.naturalWidth * e));
@@ -35,24 +44,35 @@ function desenhar(img: HTMLImageElement, escala: number): HTMLCanvasElement | nu
   // o JPEG não tem transparência: sem este fundo, uma imagem recortada sairia sobre preto
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, tela.width, tela.height);
+  ctx.imageSmoothingQuality = "high"; // o texto miúdo sobrevive melhor à redução
   ctx.drawImage(img, 0, 0, tela.width, tela.height);
-  return tela;
+
+  let saida = "";
+  for (const q of qualidades) {
+    saida = tela.toDataURL("image/jpeg", q);
+    if (saida.length <= alvo) break;
+  }
+  // o iPhone limita a memória somada dos canvas e demora a recolher os abandonados
+  tela.width = tela.height = 0;
+  // navegador sem codificador JPEG devolveria PNG, que é grande demais para isto
+  return saida.startsWith("data:image/jpeg") ? saida : null;
 }
 
-/** Lado menor da miniatura: cobre o maior quadrado em que ela aparece, em tela de alta densidade. */
-const LADO_MINI = 264;
+const paraGuardar = (img: HTMLImageElement) => emJpeg(img, LADO_MAX / maiorLado(img), QUALIDADES, ALVO_CHARS);
 
 /**
- * Versão pequena de uma foto guardada, para as listas. Desenhar a foto inteira
- * num quadrado de 30 px custa uns 7 MB de memória cada — com dezenas de
- * exercícios fotografados, isso pesa num celular.
+ * O que falta a uma foto já guardada: a miniatura das listas e, se ela for maior
+ * que o necessário (veio de uma versão antiga do app ou de um backup), a versão
+ * reduzida. Abrir a foto inteira é a parte cara, por isso as duas saem juntas.
  */
-export async function miniaturaDe(foto: string): Promise<string> {
+export async function ajustarFoto(foto: string): Promise<{ mini: string; menor: string | null }> {
   const img = new Image();
   img.src = foto;
   await img.decode();
-  const mini = desenhar(img, LADO_MINI / Math.min(img.naturalWidth, img.naturalHeight))?.toDataURL("image/jpeg", 0.75);
-  return mini?.startsWith("data:image/jpeg") ? mini : foto;
+  const mini = emJpeg(img, LADO_MINI / Math.min(img.naturalWidth, img.naturalHeight), [0.75]);
+  if (!mini) throw new ErroFoto("Este navegador não consegue reduzir a imagem.");
+  const menor = maiorLado(img) > LADO_MAX ? paraGuardar(img) : null;
+  return { mini, menor: menor && menor.length < foto.length ? menor : null };
 }
 
 /**
@@ -74,23 +94,10 @@ export async function prepararFoto(arquivo: File): Promise<string> {
       // formato que o navegador não abre (HEIC antigo, arquivo corrompido)
       throw new ErroFoto("Não foi possível abrir essa imagem. Tente outra.");
     }
-
-    const lado = Math.max(img.naturalWidth, img.naturalHeight);
-    if (!lado) throw new ErroFoto("Essa imagem está vazia.");
-
-    const tela = desenhar(img, LADO_MAX / lado);
-    if (!tela) throw new ErroFoto("Este navegador não consegue reduzir a imagem.");
-
-    let saida = "";
-    for (const q of QUALIDADES) {
-      saida = tela.toDataURL("image/jpeg", q);
-      if (saida.length <= ALVO_CHARS) break;
-    }
-    // navegador sem codificador JPEG devolveria PNG, que é grande demais para isto
-    if (!saida.startsWith("data:image/jpeg")) {
-      throw new ErroFoto("Este navegador não consegue comprimir a imagem.");
-    }
-    return saida;
+    if (!maiorLado(img)) throw new ErroFoto("Essa imagem está vazia.");
+    const foto = paraGuardar(img);
+    if (!foto) throw new ErroFoto("Este navegador não consegue reduzir a imagem.");
+    return foto;
   } finally {
     URL.revokeObjectURL(url);
   }
