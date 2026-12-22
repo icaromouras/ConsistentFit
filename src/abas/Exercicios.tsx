@@ -3,12 +3,12 @@ import { flushSync } from "react-dom";
 import type { AreaEx, Exercicio } from "../types";
 import { diaMes } from "../temas";
 import { useTema } from "../tema-ctx";
-import { AREAS, repartirPorSubgrupo, tipoDaArea } from "../areas";
+import { AREAS, repartirPorSubgrupo, rotuloArea, tipoDaArea } from "../areas";
 import { exercicioVazio, nomeOuSemNome, uid } from "../dados";
 import {
   acharTrecho, chaveNome, emOrdem, normalizar, partirSubgrupo, partirSubgrupoEmEdicao, semNome,
 } from "../treino-texto";
-import { imagemDoApp } from "../biblioteca";
+import { imagemDoApp, itemEquivalente } from "../biblioteca";
 import { useAcompanhar, useAoSair } from "../ganchos";
 import Icone from "../Icone";
 import AreaTexto from "./AreaTexto";
@@ -212,6 +212,44 @@ export default function Exercicios({ exercicios, hojeIso, addEx, upEx, renomearE
     );
   };
 
+  /** Avisa que o nome digitado é outro jeito de dizer um exercício que já está na lista. */
+  const avisoDeRepetido = (e: Exercicio, nome: string) => {
+    const item = itemEquivalente({ area: e.area, nome });
+    const igual = item && exercicios.find((x) => x.id !== e.id && itemEquivalente(x) === item);
+    return igual && (
+      <span role="status" style={{ display: "block", marginTop: 6, fontSize: 14, lineHeight: 1.4, color: C.ink }}>
+        Já está na lista: <strong>{partirSubgrupo(igual.nome).nome}</strong>
+        {igual.area !== e.area && `, em ${rotuloArea(igual.area)}`}.
+      </span>
+    );
+  };
+
+  /** As duas imagens do app: dá para tirar e, enquanto ele reconhecer o nome, pôr de volta. */
+  const imagensDoApp = (e: Exercicio, nome: string) => {
+    const item = itemEquivalente({ area: e.area, nome });
+    if (!e.modelo) {
+      return item && (
+        <button style={{ ...est.ghost, marginBottom: 14 }} onClick={() => upEx(e.id, { modelo: item.id })}>
+          Usar as imagens do app
+        </button>
+      );
+    }
+    const temVolta = item?.id === e.modelo;
+    return (
+      <div style={{ marginBottom: 14 }}>
+        <ImagensExecucao modelo={e.modelo} nome={partirSubgrupo(nome).nome} />
+        <button
+          style={{ ...est.ghost, marginTop: 8 }}
+          onClick={() => {
+            if (temVolta || confirm("Tirar as duas imagens deste exercício? Elas não voltam depois.")) upEx(e.id, { modelo: undefined });
+          }}
+        >
+          Tirar estas imagens
+        </button>
+      </div>
+    );
+  };
+
   /** O exercício na lista: cartão de edição quando aberto, botão quando não. */
   const renderItem = (e: Exercicio, corArea: string) =>
     edicao?.id === e.id ? (
@@ -232,18 +270,9 @@ export default function Exercicios({ exercicios, hojeIso, addEx, upEx, renomearE
             placeholder="Ex: agachamento livre"
             style={est.input}
           />
+          {avisoDeRepetido(e, edicao.nome)}
         </label>
-        {e.modelo && (
-          <div style={{ marginBottom: 14 }}>
-            <ImagensExecucao modelo={e.modelo} nome={partirSubgrupo(edicao.nome).nome} />
-            <button
-              style={{ ...est.ghost, marginTop: 8 }}
-              onClick={() => confirm("Tirar as duas imagens deste exercício? Elas não voltam depois.") && upEx(e.id, { modelo: undefined })}
-            >
-              Tirar estas imagens
-            </button>
-          </div>
-        )}
+        {imagensDoApp(e, edicao.nome)}
         <label style={{ display: "block", marginBottom: 14 }}>
           <span style={{ ...est.dica, display: "block", marginBottom: 6 }}>Como executar</span>
           <AreaTexto
