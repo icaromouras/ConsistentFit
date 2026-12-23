@@ -8,8 +8,11 @@ import { anotacoesDe, marcasDoEixo, mudanca, serieDe } from "../carga";
 import { hojeIso, parseIso } from "../dados";
 import Icone from "../Icone";
 
-/** Distância mínima entre as bolinhas, em % da largura: mais juntas que isso, elas esconderiam a linha. */
-const FOLGA = 8;
+/**
+ * Distância mínima entre as bolinhas, em % da largura. Com poucas anotações, o bastante
+ * para não se encostarem; com muitas, o bastante para não esconderem a linha.
+ */
+const folgaPara = (anotacoes: number) => (anotacoes > 12 ? 8 : 4);
 
 /** "15/nov", ou "15/nov/25" se for de outro ano. */
 const dataCurta = (em: string) =>
@@ -55,10 +58,11 @@ export default function HistoricoCarga({ ex }: { ex: Exercicio }) {
     const y = (n: number) => ((teto - n) / (teto - piso)) * 100;
 
     // com muitas anotações, só algumas ganham bolinha; a linha passa por todas
+    const folga = folgaPara(pontos.length);
     const comBolinha = new Set([ultimo.em]);
     let anterior = -Infinity;
     for (const p of pontos) {
-      if (x(p.em) - anterior < FOLGA || (p !== ultimo && 100 - x(p.em) < FOLGA)) continue;
+      if (x(p.em) - anterior < folga || (p !== ultimo && 100 - x(p.em) < folga)) continue;
       comBolinha.add(p.em);
       anterior = x(p.em);
     }
