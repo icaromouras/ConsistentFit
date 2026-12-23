@@ -57,11 +57,13 @@ interface Agendamento {
   diasSemana: number[];  // 0=domingo … 6=sábado (usado em semanal/quinzenal)
 }
 interface TreinoSalvo { id: string; cat: Cat; nome: string; texto: string }
+interface Anotacao    { em: string; carga: string }  // uma carga e o dia dela
 interface Exercicio   {
   id: string; area: AreaEx; nome: string;
   obs?: string;          // dica de execução
-  carga?: string;        // "20 kg", "placa 5" — texto livre
-  cargaEm?: string;      // "AAAA-MM-DD" em que a carga foi anotada
+  carga?: string;        // a mais nova: "20 kg", "placa 5" — texto livre
+  cargaEm?: string;      // "AAAA-MM-DD" em que ela foi anotada
+  historico?: Anotacao[]; // as anteriores, da mais antiga à mais nova (§7.3)
   fotos?: string[];      // ids das fotos da execução no IndexedDB (§7.1)
   modelo?: string;       // exercício do app cujas imagens ele mostra (§7.2)
 }
@@ -222,16 +224,23 @@ O **mesmo** painel de montar treino serve o dia (aba Mês) e a biblioteca
    - **`+ Exercício`** — sanfona com as áreas que têm exercícios cadastrados,
      inserindo **agrupado por área** (algoritmo abaixo). Dentro da área aberta,
      os exercícios saem **repartidos por subgrupo e em ordem alfabética**, como
-     no catálogo (§7), com o nome sem o colchete. Sem catálogo, explique onde
-     cadastrar.
+     no catálogo (§7), com o nome sem o colchete. O título da área aberta fica
+     preso ao alto enquanto a lista rola. Sem catálogo, explique onde cadastrar.
 
-     Um botão cujo exercício **já está no texto** fica marcado: fundo na cor da
-     área, `✓` antes do nome e um `×` depois; tocá-lo **tira** o exercício do
-     treino (a linha sai, e a seção que esvazia perde o título). O cabeçalho da
+     **Cada exercício é uma linha com a foto dele** (56px: a primeira da pessoa ou
+     a imagem do app; sem nenhuma, um `ⓘ`). A linha tem dois botões: tocar na
+     **foto**, ou **segurar o dedo** em qualquer ponto dela, abre a ficha (§6), com
+     as imagens, o comentário, as fotos e a carga; tocar no **nome** põe no treino.
+     Aqui a ficha ganha um botão `Adicionar ao treino` ou `Tirar do treino`, que
+     também a fecha: dá para olhar e escolher sem voltar à lista.
+
+     A linha cujo exercício **já está no texto** fica marcada: fundo na cor da
+     área, `✓` e um `×` à direita; tocar no nome **tira** o exercício do treino (a
+     linha do texto sai, e a seção que esvazia perde o título). O cabeçalho da
      área conta quantos dela já entraram (`2 ✓`), visível com a sanfona fechada.
      Estar ou não no treino é lido **do próprio texto** a cada render — não há
      lista paralela —, então vale também o que foi digitado à mão, e apagar a
-     linha no `Ajustar` desmarca o botão na hora.
+     linha no `Ajustar` desmarca a da lista na hora.
    - **`+ Treino`** — os treinos da biblioteca agrupados por categoria. Cada toque
      **acrescenta o treino inteiro** como mais uma seção; dá para somar quantos
      quiser (bíceps + tríceps + core num treino só). Se o treino de origem não
@@ -246,7 +255,9 @@ O **mesmo** painel de montar treino serve o dia (aba Mês) e a biblioteca
      seção sem itens perde o título sozinha.
 
 **O botão tocado fica sob o dedo.** Ao somar exercícios, a caixa de texto cresce
-acima da lista e a empurraria a cada toque: compense a rolagem.
+acima da lista e a empurraria a cada toque: compense a rolagem. O mesmo vale para o
+título de uma área, quando abri-la fecha outra comprida acima. Para medir o quanto
+compensar, use a caixa em volta do título: ele, aberto, fica preso ao alto e engana.
 
 ### 5.2 Formulário do dia
 Montador + **Repetir** (`Só neste dia` / `Toda semana` / `A cada 15 dias` /
@@ -371,10 +382,12 @@ Cabeçalho com título (data ou nome do treino), contexto, `Editar`/`Ver` e
     Um treino aberto pela biblioteca marca no dia de **hoje** (`3 de 8 feitos
     hoje`).
   - **Peso**, só para exercícios do catálogo: mostra `20 kg 14/ago` ou, vazio, um
-    `+ peso` tracejado. Tocar abre um campo ali mesmo; gravar escreve no
-    **catálogo**, com a data do dia que está sendo visto. Vale mesmo sem o `ok`:
-    ao abrir o peso de outro exercício, fechar o treino ou sair do app. O `ok` sem
-    mudança renova a data: confirma que hoje o peso foi o mesmo.
+    `+ peso` tracejado. É a anotação do dia que está sendo visto ou, se não houver,
+    a mais nova. Tocar abre um campo ali mesmo; gravar **anota a carga naquele dia**
+    (§7.3) — num dia que ainda não chegou, no de hoje. Vale mesmo sem o `ok`: ao
+    abrir o peso de outro exercício ou uma ficha, fechar o treino ou sair do app. O
+    `ok` sem mudança também anota: confirma que hoje o peso foi o mesmo. Em branco,
+    o `ok` apaga a anotação que estava ali; sem ele, em branco não muda nada.
   - **Terminou, marcou o dia.** Ao marcar o último exercício, o dia ganha sozinho os
     tipos do treino (força, core, aeróbico): os dos cabeçalhos de área; sem eles, os
     das áreas dos exercícios no catálogo; por fim, o da categoria do treino guardado.
@@ -388,24 +401,28 @@ Cabeçalho com título (data ou nome do treino), contexto, `Editar`/`Ver` e
 - **Edição**: a caixa de texto crua. Salva na hora. Um treino vazio abre direto
   neste modo.
 
-**Ver a execução.** Um botão `ⓘ` aparece ao lado do nome quando o exercício tem
-observação escrita ou foto, e abre a ficha com um toque. **Segurar** por ~450ms
+**A ficha do exercício.** Um botão `ⓘ` aparece ao lado do nome quando o exercício tem
+observação, imagem ou peso, e abre a ficha com um toque. **Segurar** por ~450ms
 abre a ficha de **qualquer** exercício do catálogo — sem observação, ela diz onde
-escrever uma e convida a guardar uma foto. A ficha é uma folha inferior com área,
-subgrupo, nome, o **último peso com a data**, a explicação e as **fotos da
-execução** (§7.1), que podem ser adicionadas ali mesmo — é na frente do aparelho
-que dá vontade de registrar o ajuste. Texto comprido rola dentro da folha, com
-`Fechar` sempre à mão. Detalhes que fazem o gesto funcionar no celular:
+escrever uma e convida a guardar uma foto. É uma folha inferior com área,
+subgrupo, nome, o **último peso com a data**, as imagens, a explicação, o
+**histórico de carga** (§7.3) e as **fotos da execução** (§7.1), que podem ser
+adicionadas ali mesmo — é na frente do aparelho que dá vontade de registrar o
+ajuste. O que é comprido rola dentro da folha, com `Fechar` sempre à mão. **É a mesma
+peça ao montar um treino** (§5.1). Detalhes que fazem o gesto funcionar no celular:
 
 - arrastar mais de ~12px cancela (é rolagem, não um "segurar");
-- soltar o dedo gera um clique que cai no fundo da ficha recém-aberta e a fecharia,
-  ou marcaria o exercício: ignore o clique do mesmo toque que segurou;
+- soltar o dedo gera um clique, que cai no que a ficha recém-aberta pôs embaixo
+  dele: o fundo a fecharia, e uma imagem abriria o visor. Na ficha só vale o toque
+  que também começou nela; na lista, ignore o clique do toque que segurou;
 - suprima seleção de texto e menu de contexto nessas linhas
   (`user-select: none`, `-webkit-touch-callout: none`, `onContextMenu` cancelado);
 - vibre brevemente onde houver suporte (`navigator.vibrate`);
 - `Escape` fecha **primeiro** o visor de foto, depois a ficha, depois o modal. O
-  handler da ficha lê o estado por `ref`; o do visor escuta em **fase de captura**
-  e interrompe a propagação;
+  visor escuta no `document` em **fase de captura**, a ficha no `<html>` e o modal no
+  `document`; cada um interrompe a propagação para o seguinte;
+- a página de baixo não rola com uma tela aberta em cima; telas empilhadas contam
+  juntas, e só a última a fechar devolve a rolagem;
 - a ficha guarda o **id** do exercício, não uma cópia: assim ela acompanha uma
   foto adicionada ali mesmo.
 
@@ -489,14 +506,16 @@ embaixo do dedo. Um subgrupo digitado com outra grafia (`gluteo`) adota a que a
 área já usa (`Glúteo`).
 
 Um exercício tem **nome**, **como executar** (opcional; é o que aparece na ficha
-da §6), **peso da última vez** (texto livre, com a data em que foi anotado) e
-**fotos** (§7.1). O peso é o mesmo visto e editado na tela cheia do treino. Na
-lista, aparece à direita do nome, com a miniatura da primeira foto ou, sem foto, da
-imagem do app (§7.2).
+da §6), **peso da última vez** (texto livre, com a data em que foi anotado e o
+histórico embaixo, §7.3) e **fotos** (§7.1). O peso é o mesmo visto e editado na tela
+cheia do treino. Na lista, aparece à direita do nome, com a miniatura da primeira
+foto ou, sem foto, da imagem do app (§7.2).
 
-- O **nome só vai para o catálogo ao terminar** (Pronto, abrir outro cartão ou sair
-  da tela): assim o cartão não salta de seção a cada letra, e a troca chega
-  inteira aos treinos. Os outros campos gravam a cada letra.
+- O **nome e o peso só vão para o catálogo ao terminar** (Pronto, abrir outro cartão
+  ou sair da tela): assim o cartão não salta de seção a cada letra, a troca de nome
+  chega inteira aos treinos, e um peso pela metade não entra no histórico. Com o app
+  indo para segundo plano, guarde os dois na hora. O peso que não mudou mantém a
+  data. Os outros campos gravam a cada letra.
 - Exercício novo que ficou **sem nome e sem nada anotado** é descartado. Se já
   tinha nome, mantém o de antes; se tem anotação ou foto, vira `Sem nome`.
 - O teclado só sobe sozinho num exercício novo: ao tocar num que já existe, ele
@@ -594,7 +613,7 @@ Na importação, só aceite `data:image/(jpeg|png|webp);base64,…` — o valor 
 `<img src>`; `svg` fica de fora de propósito.
 
 ### 7.2 Exercícios que vêm com o app
-São 172, em todas as áreas: polia, polia dupla, smith, halteres, barra, máquinas,
+São 209, em todas as áreas: polia, polia dupla, smith, halteres, barra, máquinas,
 peso do corpo e mobilidade. Cada um tem id fixo, área, subgrupo, nome, **outros
 nomes** pelos quais é conhecido, o texto de como executar (a primeira frase diz a
 posição ou o ajuste: altura da polia, ângulo do banco) e duas imagens, início e fim,
@@ -620,8 +639,8 @@ no exercício da pessoa é pior do que um exercício a mais.
 
 **Uma lista só, uma vez por catálogo** (`unificado`): antes da entrega, junte o que a
 pessoa tem repetido. De cada grupo de iguais fica um: o dela antes da cópia do app e,
-entre dois dela, o que está na área certa ou já tem o nome do app. Ele fica com o
-peso mais recente, as fotos de todos e a observação que a pessoa escreveu. O nome dela
+entre dois dela, o que está na área certa ou já tem o nome do app. Ele fica com as
+anotações de carga e as fotos de todos e a observação que a pessoa escreveu. O nome dela
 não muda, só ganha subgrupo se estava solto. **Os treinos e as marcações de feito
 passam para o nome que ficou**; texto livre e exercícios que o app não reconhece não
 são tocados. Como não tem volta, guarde antes uma cópia dos dados
@@ -631,6 +650,11 @@ são tocados. Como não tem volta, guarde antes uma cópia dos dados
 exercício da pessoa pode passar a ser reconhecido depois da entrega. Ao abrir, junte os
 dois: fica o dela, com as imagens, e sai a cópia do app, só se ela estiver intocada
 (sem peso, foto ou texto mudado) e fora de qualquer treino.
+
+**Um nome que era apelido pode virar exercício.** Se o exercício da pessoa mostrava a
+imagem de um parecido e agora há um só para ele, passe a imagem e o texto do app para
+o certo (o que ela escreveu fica), uma vez só. O que emprestava a imagem constava como
+entregue sem nunca ter entrado na lista: entra nessa hora.
 
 **Subgrupos:** use a grafia que a área já tem ("Posteriores", "Medio") antes de criar
 outra, e trate como um só os que dizem o mesmo ("Dorsal" e "DORSAL (latíssimo)").
@@ -642,6 +666,33 @@ pessoa ou não; só pergunte antes se o nome não for reconhecido, porque aí el
 voltam. Tocar abre o visor. Na miniatura da lista, quem está deitado aparece inteiro.
 Elas não contam no limite de fotos nem entram no backup: o exercício guarda só o
 `modelo`, que na importação precisa ser um id conhecido.
+
+### 7.3 Histórico de carga
+Cada carga fica guardada com o **dia em que foi usada**: `carga` e `cargaEm` são a mais
+nova, e as anteriores vão para `historico`. Uma por dia: anotar de novo no mesmo dia
+corrige. Num treino de um dia que passou, a carga entra naquele dia, sem mudar a atual.
+Guarde no máximo 300 por exercício, largando as mais antigas. Só três funções puras
+(`src/carga.ts`) escrevem nesses campos, para os três nunca discordarem.
+
+Na ficha (§6) e no cartão do catálogo, embaixo do peso:
+
+- **Gráfico** de linha com ponto, a partir de dois dias. A distância entre os pontos é a
+  do calendário; o eixo vertical vai de um número redondo a outro, sem começar do zero.
+  Em cima, a anotação mais nova com a data e a mudança desde a primeira (`+12,5 kg desde
+  3/set`). Tocar ou arrastar o dedo no gráfico troca essa leitura pela do dia mais
+  próximo. A linha tem a cor da área, com contraste corrigido; os textos, a cor do texto.
+- **A carga é texto livre, e o gráfico lê o número dela**: `22,5 kg`, `placa 5`, `45 s`,
+  `12kg (na polia) / 5 placas no pulley`. Séries (`3x`) não contam, um número sem medida
+  acompanha os outros e, havendo vários, vale o maior. Medidas diferentes não se
+  misturam: fica a que rende mais pontos entre as da anotação mais nova (no empate, o
+  peso), e uma linha diz quantas ficaram só na lista. Segundos e minutos são a mesma:
+  `45 s`, `1 min` e `1:30` viram 45, 60 e 90.
+- **Com muitas anotações**, a linha passa por todas, mas só algumas ganham bolinha.
+- **`Ver as 8 anotações`** abre a lista, da mais nova à mais antiga, com o texto como foi
+  escrito. O `×` apaga uma, com confirmação; apagada a mais nova, volta a valer a de antes.
+- Com uma anotação só, diga que o gráfico aparece quando houver peso em outro dia.
+
+Quem já usava o app começa com uma anotação por exercício: antes só a última era guardada.
 
 ## 8. Aba Ano
 
@@ -768,8 +819,10 @@ Estas medidas valem para **toda** tela, nos quatro temas, a 390 e a 320px:
   um backup exportado pelo ConsistentFit").
 - Descarte **individualmente** entradas inválidas e **conte** os descartes, para
   informar o usuário — nunca deixe uma entrada ruim derrubar a importação toda.
-- Chaves de dia devem casar `^\d{4}-\d{2}-\d{2}$`; dias sem tipo, sem nota e sem
-  exercício feito são descartados.
+- Chaves de dia devem ser uma data `AAAA-MM-DD` com mês e dia possíveis; dias sem tipo,
+  sem nota e sem exercício feito são descartados.
+- Cargas: texto de até 60 caracteres. No histórico, cada anotação sem data válida ou em
+  branco é descartada; o resto volta em ordem, uma por dia.
 - Categoria ou área desconhecida **descarta a entrada inteira** (um treino sem
   categoria válida não teria onde aparecer). Já valores desconhecidos em campos
   secundários **caem num padrão seguro**: tipos inválidos são filtrados da
@@ -810,7 +863,7 @@ exercícios à parte. Guarda tudo na instalação, menos as imagens, e atende as
   `cache: "no-cache"`, senão valem os 10 minutos de cache do GitHub Pages.
 - **O resto vem do que está guardado**: os nomes levam o conteúdo (hash), então a
   cópia nunca está velha.
-- **As imagens dos exercícios** (uns 8 MB) são baixadas em segundo plano, quatro por
+- **As imagens dos exercícios** (uns 9 MB) são baixadas em segundo plano, quatro por
   vez, segundos depois de o app abrir; interrompido, continua na próxima vez. Ficam
   num depósito próprio, que só muda quando alguma imagem muda: versão nova do app não
   baixa tudo de novo.
@@ -844,5 +897,5 @@ exercícios à parte. Guarda tudo na instalação, menos as imagens, e atende as
   há rótulo ou legenda junto.
 - **Verifique a 390 e a 320px** e nos quatro temas antes de considerar pronto.
 - **A lógica pura tem testes** (leitura das linhas, recorrência, renomeação,
-  montagem, backup, contraste das cores) que rodam com o próprio Node, sem
+  montagem, histórico de carga, backup, contraste das cores) que rodam com o próprio Node, sem
   dependência: `npm test`. Por isso ela fica em módulos sem React nem navegador.

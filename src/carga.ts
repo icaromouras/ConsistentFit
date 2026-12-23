@@ -55,12 +55,20 @@ const CONTAGEM = "x|series?";
 const VALOR = new RegExp(
   String.raw`(placas?\s*:?\s*)?(\d+(?:[.,]\d+)?)(?:\s*(${[...MEDIDAS.map((m) => m[1]), CONTAGEM].join("|")})(?![a-z]))?`, "g",
 );
+/** "1 min 30 s", "1min30" e "1:30" são um tempo só: 90 segundos. Em "20 min 8 km/h", o 8 é outra coisa. */
+const MIN_E_SEG = new RegExp(
+  String.raw`(\d+)\s*(?:mins?|minutos?)\s*(?:e\s*)?(\d{1,2})(?!\d|[.,:]\d)`
+  + String.raw`(?:\s*(?:s|segs?|segundos?)(?![a-z])|(?!\s*(?!cada|por|lado)[a-z%/]))|(\d+):(\d\d)(?!\d)`, "g",
+);
 const ESCRITAS = MEDIDAS.map(([id, escrita]) => [id, new RegExp(`^(?:${escrita})$`)] as const);
 const SO_CONTA = new RegExp(`^(?:${CONTAGEM})$`);
 
 /** Os números de uma anotação, cada um com a sua medida ("" se não foi escrita). */
 function valores(carga: string): { n: number; medida: string }[] {
-  return [...normalizar(carga).matchAll(VALOR)].flatMap(([, antes, numero, depois]) => {
+  const texto = normalizar(carga).replace(MIN_E_SEG, (_, m1?: string, s1?: string, m2?: string, s2?: string) => (
+    `${Number(m1 ?? m2) * 60 + Number(s1 ?? s2)} s`
+  ));
+  return [...texto.matchAll(VALOR)].flatMap(([, antes, numero, depois]) => {
     if (depois && SO_CONTA.test(depois)) return [];
     const medida = depois ? ESCRITAS.find(([, re]) => re.test(depois))?.[0] : antes ? "placa" : undefined;
     return [{ n: Number(numero.replace(",", ".")), medida: medida ?? "" }];
@@ -78,12 +86,19 @@ export interface Ponto extends Anotacao {
  */
 export function serieDe(anotacoes: Anotacao[]): { medida: string; pontos: Ponto[] } {
   const lidas = anotacoes.map((a) => ({ a, vs: valores(a.carga) }));
-  const medidas = lidas.findLast(({ vs }) => vs.some((v) => v.medida))?.vs.map((v) => v.medida).filter(Boolean) ?? [""];
+  // de "45 s" a "1 min" houve progresso: escritos dos dois jeitos, todos contam em segundos
+  const usadas = new Set(lidas.flatMap(({ vs }) => vs.map((v) => v.medida)));
+  if (usadas.has("s") && usadas.has("min")) {
+    for (const { vs } of lidas) for (const v of vs) if (v.medida === "min") Object.assign(v, { n: v.n * 60, medida: "s" });
+  }
+  const daNova = lidas.findLast(({ vs }) => vs.some((v) => v.medida))?.vs.map((v) => v.medida);
+  const medidas = daNova ? MEDIDAS.map(([id]) => id).filter((id) => daNova.includes(id)) : [""];
   const pontosEm = (medida: string): Ponto[] => lidas.flatMap(({ a, vs }) => {
     const iguais = vs.some((v) => v.medida) ? vs.filter((v) => v.medida === medida) : vs;
     return iguais.length ? [{ ...a, n: Math.max(...iguais.map((v) => v.n)) }] : [];
   });
   // "12,5 kg na polia / 7 placas no pulley" serve às duas: fica a que conta mais da história
+  // e, no empate, o peso antes das repetições e do tempo
   return medidas
     .map((medida) => ({ medida, pontos: pontosEm(medida) }))
     .reduce((melhor, s) => (s.pontos.length > melhor.pontos.length ? s : melhor));

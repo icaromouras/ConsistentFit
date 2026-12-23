@@ -226,8 +226,8 @@ export function esquecerRascunhos() {
 }
 
 /**
- * Mantém sob o dedo o botão tocado quando o toque faz crescer o conteúdo acima
- * dele — ao somar exercícios, a caixa do treino ganha linhas e empurraria a
+ * Mantém sob o dedo o botão tocado quando o toque muda o tamanho do conteúdo
+ * acima dele — ao somar exercícios, a caixa do treino ganha linhas e empurraria a
  * lista a cada toque. Alguns navegadores compensam sozinhos; o Safari, não.
  */
 export function useFixarSobODedo() {

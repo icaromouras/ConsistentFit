@@ -244,6 +244,7 @@ export function comBiblioteca(gravados: Dados): Dados {
 
   // o que a pessoa já tem fica como está: só ganha o que ainda estava em branco
   const jaTem = new Set<string>();
+  const emprestados = new Set<string>();
   const exercicios = dados.exercicios.map((e) => {
     const igual = itemEquivalente(e);
     // o nome que servia de apelido a outro exercício ganhou o dele: a figura e o texto do app passam para o certo
@@ -251,6 +252,7 @@ export function comBiblioteca(gravados: Dados): Dados {
     const item = trocou ? igual : itemDaBiblioteca(e.modelo) ?? igual;
     if (!item || entregues.has(item.id)) return e;
     jaTem.add(item.id);
+    if (trocou) emprestados.add(e.modelo!);
     const emBranco = !e.obs?.trim() || (trocou && TEXTOS_DO_APP.has(e.obs));
     return {
       ...e,
@@ -259,6 +261,9 @@ export function comBiblioteca(gravados: Dados): Dados {
     };
   });
 
+  // quem emprestava a figura a outro nome constava como entregue sem nunca ter entrado na lista: entra agora
+  const naLista = new Set(exercicios.map((e) => e.modelo ?? itemEquivalente(e)?.id));
+  const chegam = ITENS.filter(({ id }) => (entregues.has(id) ? emprestados.has(id) && !naLista.has(id) : !jaTem.has(id)));
   const subgrupo = subgrupoPara(dados.exercicios);
 
   return {
@@ -266,7 +271,7 @@ export function comBiblioteca(gravados: Dados): Dados {
     exercicios: [
       ...exercicios,
       // o id fixo faz a entrega dar sempre no mesmo resultado, mesmo repetida antes de gravar
-      ...novos.filter((i) => !jaTem.has(i.id)).map((i): Exercicio => (
+      ...chegam.map((i): Exercicio => (
         { id: `app-${i.id}`, area: i.area, nome: comSubgrupo(subgrupo(i), i.nome), obs: i.obs, modelo: i.id }
       )),
     ],

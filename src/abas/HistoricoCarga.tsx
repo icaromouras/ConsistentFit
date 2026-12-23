@@ -8,8 +8,8 @@ import { anotacoesDe, marcasDoEixo, mudanca, serieDe } from "../carga";
 import { hojeIso, parseIso } from "../dados";
 import Icone from "../Icone";
 
-/** Distância mínima entre as bolinhas, em % da largura: mais juntas que isso, virariam uma mancha. */
-const FOLGA = 4;
+/** Distância mínima entre as bolinhas, em % da largura: mais juntas que isso, elas esconderiam a linha. */
+const FOLGA = 8;
 
 /** "15/nov", ou "15/nov/25" se for de outro ano. */
 const dataCurta = (em: string) =>

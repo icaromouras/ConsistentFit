@@ -4,7 +4,7 @@ import { useTema } from "../tema-ctx";
 import { AREAS, repartirPorSubgrupo, tipoDaArea } from "../areas";
 import { imagemDoApp } from "../biblioteca";
 import { partirSubgrupo } from "../treino-texto";
-import { PARADO, useSegurar } from "../ganchos";
+import { PARADO, useFixarSobODedo, useSegurar } from "../ganchos";
 import Icone from "../Icone";
 import FichaExercicio from "./FichaExercicio";
 import FotoImg from "./FotoImg";
@@ -29,6 +29,7 @@ export default function SeletorExercicios({ exercicios, onEscolher, noTreino, on
   const { C, est, cor, legivel, tema, pilula } = useTema();
   const [areaAberta, setAreaAberta] = useState<AreaEx | null>(null);
   const [ficha, setFicha] = useState<{ id: string; el: Element } | null>(null);
+  const fixar = useFixarSobODedo();
 
   const abrirFicha = (e: Exercicio, el: Element) => setFicha({ id: e.id, el });
   const fecharFicha = useCallback(() => setFicha(null), []);
@@ -106,7 +107,12 @@ export default function SeletorExercicios({ exercicios, onEscolher, noTreino, on
             <div key={area.id} style={{ borderBottom: `1px solid ${C.line}` }}>
               <button
                 aria-expanded={abertaEsta}
-                onClick={() => setAreaAberta(abertaEsta ? null : area.id)}
+                onClick={(ev) => {
+                  // a lista que se fecha levaria este título embora. Ao abrir, a medida é a da
+                  // caixa em volta: aberto, ele se prende ao alto, e a posição dele engana
+                  fixar(abertaEsta ? ev.currentTarget : ev.currentTarget.parentElement!);
+                  setAreaAberta(abertaEsta ? null : area.id);
+                }}
                 style={{
                   display: "flex", alignItems: "center", gap: 10, width: "100%", minHeight: 50, padding: "8px 12px",
                   border: "none", background: abertaEsta ? C.deep : "transparent", color: C.ink,

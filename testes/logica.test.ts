@@ -374,12 +374,18 @@ test("o nome que era apelido de outro exercício passa para o que ganhou só par
   const meu2 = { ...meu, id: "t", obs: "Do meu jeito" };
   const extra = { biblioteca: ITENS.map((i) => i.id).filter((i) => i !== novo), unificado: true };
   const d = catalogo([meu, meu2], extra);
-  assert.deepEqual(d.exercicios, [{ ...meu, modelo: novo, obs: item(novo).obs }, { ...meu2, modelo: novo }]);
+  assert.deepEqual(d.exercicios, [
+    { ...meu, modelo: novo, obs: item(novo).obs },
+    { ...meu2, modelo: novo },
+    // o que emprestava a figura constava como entregue, mas não estava na lista: chega agora
+    { id: `app-${antigo}`, area: "peito", nome: "[Inferior] Supino declinado com halteres", obs: item(antigo).obs, modelo: antigo },
+  ]);
   // depois de entregue, não mexe mais
   assert.equal(comBiblioteca(d), d);
   // e o de verdade, com o banco declinado, continua com a figura dele
   const outro = ex("Supino declinado com halteres", { modelo: antigo, obs: item(antigo).obs });
-  assert.deepEqual(catalogo([outro], extra).exercicios[0], outro);
+  assert.deepEqual(catalogo([outro], extra).exercicios.map((e) => e.modelo), [antigo, novo]);
+  assert.deepEqual(catalogo([outro, meu], extra).exercicios, [outro, { ...meu, modelo: novo, obs: item(novo).obs }]);
 });
 
 test("os novos entram nos subgrupos que a pessoa já usa, com a grafia dela", () => {
@@ -598,6 +604,13 @@ test("o gráfico lê o número da carga escrita de qualquer jeito", () => {
   assert.deepEqual(ns("3x12 20 kg", "2 x 10kg", "4 séries com 30 kg"), ["kg", [20, 10, 30]]);
   assert.deepEqual(ns("3 séries de 12 repetições", "3x15"), ["rep", [12, 15]]);
   assert.deepEqual(ns("30 segundos", "45s"), ["s", [30, 45]]);
+  // de segundos a minutos é a mesma medida; só minutos continuam em minutos
+  assert.deepEqual(ns("35 s", "1 min", "1 min e 15 seg", "1min30 cada lado", "1:45"), ["s", [35, 60, 75, 90, 105]]);
+  assert.deepEqual(ns("20 min", "25", "30 minutos"), ["min", [20, 25, 30]]);
+  assert.deepEqual(ns("20 min 8 km/h", "25 min 5%", "2 min 3x"), ["min", [20, 25, 2]]);
+  // com peso e repetições, ou peso e tempo, o gráfico é do peso
+  assert.deepEqual(ns("10 repetições com 20 kg", "8 reps 22 kg"), ["kg", [20, 22]]);
+  assert.deepEqual(ns("1 min 12 kg", "1 min 14 kg"), ["kg", [12, 14]]);
   // sem medida nenhuma vale o número; sem medida no meio das outras, vale a delas
   assert.deepEqual(ns("12 cada lado", "14"), ["", [12, 14]]);
   assert.deepEqual(ns("10 kg", "12", "14 kg"), ["kg", [10, 12, 14]]);
