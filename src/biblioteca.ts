@@ -1,4 +1,5 @@
 import { ITENS, type ItemBiblioteca } from "./biblioteca-itens.ts";
+import { anotacoesDe, comAnotacoes } from "./carga.ts";
 import { indiceDoCatalogo, nomesDoTreino, normalizar, partirSubgrupo, trocarNosTreinos } from "./treino-texto.ts";
 import type { AreaEx, Dados, Exercicio } from "./types";
 
@@ -136,9 +137,9 @@ const grafia = (nome: string) => normalizar(nome).replace(/\balteres\b/g, "halte
 
 /**
  * Uma vez por catálogo: o que a pessoa cadastrou e o que o app trouxe viram uma
- * lista só. Entre dois que são o mesmo exercício fica o dela, com o peso e as
- * fotos de ambos, e os treinos e as marcações de feito passam para o nome que
- * ficou. Quem o app não reconhece não é tocado.
+ * lista só. Entre dois que são o mesmo exercício fica o dela, com as anotações de
+ * carga e as fotos de ambos, e os treinos e as marcações de feito passam para o
+ * nome que ficou. Quem o app não reconhece não é tocado.
  */
 function unificar(dados: Dados): Dados {
   const iguais = new Map<ItemBiblioteca, Exercicio[]>();
@@ -171,14 +172,13 @@ function unificar(dados: Dados): Dados {
   for (const [item, todos] of iguais) {
     todos.sort((a, b) => preferencia(b, item) - preferencia(a, item));
     const fica = todos[0];
-    const peso = todos.filter((e) => e.carga?.trim())
-      .sort((a, b) => (b.cargaEm ?? "").localeCompare(a.cargaEm ?? ""))[0];
+    const anotacoes = todos.flatMap(anotacoesDe);
+    const carga = todos.find((e) => e.carga?.trim())?.carga; // só vale se nenhuma tiver data
     const fotos = [...new Set(todos.flatMap((e) => e.fotos ?? []))];
     const unido: Exercicio = {
-      ...fica,
+      ...(anotacoes.length ? comAnotacoes(fica, anotacoes) : { ...fica, ...(carga && { carga }) }),
       nome: nomeFinal(fica, item),
       obs: todos.map((e) => e.obs?.trim()).find((o) => o && !TEXTOS_DO_APP.has(o)) ?? item.obs,
-      ...(peso && { carga: peso.carga, cargaEm: peso.cargaEm }),
       ...(fotos.length > 0 && { fotos }),
       // quem já tem foto da pessoa continua só com ela
       modelo: fica.modelo || !fotos.length ? item.id : undefined,

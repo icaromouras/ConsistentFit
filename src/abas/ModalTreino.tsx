@@ -1,16 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { DiaInfo, Exercicio, Tipo } from "../types";
 import { ROTULO_TIPO, diaMes } from "../temas";
 import { useTema } from "../tema-ctx";
-import { areaDaLinha, rotuloArea, tipoDaArea, tiposDoTreino } from "../areas";
+import { useAcoes } from "../acoes-ctx";
+import { areaDaLinha, tipoDaArea, tiposDoTreino } from "../areas";
+import { cargaNoDia } from "../carga";
 import {
   anunciosDeSubgrupo, chaveNome, ehItem, ehLinhaCabecalho, indiceDoCatalogo, nomesDoTreino,
   partesDaLinha, partirSubgrupo, progresso,
 } from "../treino-texto";
-import { useAoSair, useTelaAcesa } from "../ganchos";
+import { PARADO, useAoSair, useSegurar, useTelaAcesa, useTravarRolagem } from "../ganchos";
 import Icone from "../Icone";
-import FotosExercicio from "./FotosExercicio";
-import ImagensExecucao from "./ImagensExecucao";
+import FichaExercicio from "./FichaExercicio";
 
 interface Props {
   titulo: string;
@@ -23,32 +24,25 @@ interface Props {
   /** o dia a que pertencem as marcações de feito */
   dia: DiaInfo;
   setDia: (patch: Partial<DiaInfo>) => void;
+  /** a data desse dia, com que as cargas são anotadas */
+  data: string;
   /** o que marcar no dia se nem o texto nem o catálogo disserem o tipo do treino */
   tipoPadrao?: Tipo | null;
-  /** grava a carga no catálogo */
-  onCarga?: (id: string, carga: string | undefined) => void;
-  /** altera o exercício no catálogo — usado para apagar uma foto da execução */
-  upEx?: (id: string, patch: Partial<Exercicio>) => void;
-  /** guarda uma foto de execução; devolve mensagem de erro, ou null se entrou */
-  addFoto?: (id: string, foto: string) => Promise<string | null>;
   /** a que dia as marcações pertencem, quando não é óbvio pelo título (ex: "hoje") */
   diaFeitos?: string;
 }
 
-const SEGURAR_MS = 450;
-const TOLERANCIA_PX = 12; // arrastar mais que isso é rolagem, não "segurar"
-
 export default function ModalTreino({
   titulo, subtitulo, texto, exercicios = [], onChange, onFechar,
-  dia, setDia, tipoPadrao, onCarga, upEx, addFoto, diaFeitos,
+  dia, setDia, data, tipoPadrao, diaFeitos,
 }: Props) {
   const { C, est, tema, cor, primario } = useTema();
+  const { anotarCarga, apagarCarga } = useAcoes();
   const [editando, setEditando] = useState(!texto.trim());
   const [detalheId, setDetalheId] = useState<string | null>(null);
   const [cargaEdit, setCargaEdit] = useState<{ id: string; valor: string } | null>(null);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const inicioRef = useRef<{ x: number; y: number } | null>(null);
-  const segurou = useRef(false); // este toque já abriu a ficha: soltar o dedo não conta como outro
+  const { segurar, raiz, segurou } = useSegurar((ex: Exercicio) => abrirFicha(ex));
+  useTravarRolagem();
 
   const feitos = dia.feitos ?? [];
   const marcados = new Set(feitos);
@@ -60,63 +54,18 @@ export default function ModalTreino({
   useTelaAcesa(!completo);
 
   // lido do catálogo a cada render: o exercício muda enquanto a ficha está aberta
-  const detalhe = detalheId ? exercicios.find((e) => e.id === detalheId) ?? null : null;
-  const fotosNaFicha = !!addFoto && !!upEx;
+  const detalhe = exercicios.find((e) => e.id === detalheId);
 
-  // ref para o handler de teclado ler o estado atual sem re-registrar o listener
-  const detalheRef = useRef(detalheId);
-  useEffect(() => {
-    detalheRef.current = detalheId;
-  }, [detalheId]);
+  const fecharFicha = useCallback(() => setDetalheId(null), []);
 
   useEffect(() => {
+    // com a ficha de um exercício aberta, o Escape é dela
     const aoTeclar = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      // Escape fecha primeiro a caixa de detalhe; só depois o modal
-      if (detalheRef.current) setDetalheId(null);
-      else onFechar();
+      if (e.key === "Escape") onFechar();
     };
     document.addEventListener("keydown", aoTeclar);
-    // trava a rolagem do fundo enquanto o modal está aberto
-    const overflowAntes = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", aoTeclar);
-      document.body.style.overflow = overflowAntes;
-    };
+    return () => document.removeEventListener("keydown", aoTeclar);
   }, [onFechar]);
-
-  const cancelarSegurar = () => {
-    if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = null;
-    inicioRef.current = null;
-  };
-  useEffect(() => cancelarSegurar, []);
-
-  const iniciarSegurar = (e: React.PointerEvent, ex: Exercicio) => {
-    cancelarSegurar();
-    inicioRef.current = { x: e.clientX, y: e.clientY };
-    timerRef.current = setTimeout(() => {
-      segurou.current = true;
-      setDetalheId(ex.id);
-      navigator.vibrate?.(15);
-      cancelarSegurar();
-    }, SEGURAR_MS);
-  };
-  const moverSegurar = (e: React.PointerEvent) => {
-    const ini = inicioRef.current;
-    if (ini && Math.hypot(e.clientX - ini.x, e.clientY - ini.y) > TOLERANCIA_PX) cancelarSegurar();
-  };
-
-  /** Segurar o dedo abre a execução; as propriedades vão em cada pedaço do exercício que responde a isso. */
-  const segurar = (ex: Exercicio | undefined): React.HTMLAttributes<HTMLElement> => ex ? {
-    onPointerDown: (e) => iniciarSegurar(e, ex),
-    onPointerMove: moverSegurar,
-    onPointerUp: cancelarSegurar,
-    onPointerLeave: cancelarSegurar,
-    onPointerCancel: cancelarSegurar,
-    onContextMenu: (e) => e.preventDefault(),
-  } : {};
 
   const acharExercicio = useMemo(() => indiceDoCatalogo(exercicios), [exercicios]);
 
@@ -154,33 +103,42 @@ export default function ModalTreino({
     gravarFeitos(feitos.filter((n) => !daqui.has(n)));
   };
 
-  /* O peso digitado vale mesmo sem o "ok": é gravado ao passar para outro
-     exercício, ao fechar o treino e quando o app vai para segundo plano. */
+  /* O peso digitado vale mesmo sem o "ok": é gravado ao passar para outro exercício,
+     ao abrir uma ficha, ao fechar o treino e quando o app vai para segundo plano. */
+  const emCargaEdit = exercicios.find((e) => e.id === cargaEdit?.id);
   const guardarCargaDigitada = () => {
-    if (!cargaEdit) return;
-    const valor = cargaEdit.valor.trim();
-    const antes = exercicios.find((e) => e.id === cargaEdit.id)?.carga?.trim() ?? "";
-    if (valor !== antes) onCarga?.(cargaEdit.id, valor || undefined);
+    const valor = cargaEdit?.valor.trim();
+    // em branco e sem o "ok" é quem começou a trocar o peso e desistiu
+    if (!emCargaEdit || !valor || valor === cargaNoDia(emCargaEdit, data)?.carga?.trim()) return;
+    anotarCarga(emCargaEdit.id, valor, data);
   };
   useAoSair(guardarCargaDigitada);
+  const abrirFicha = (ex: Exercicio) => {
+    guardarCargaDigitada();
+    setCargaEdit(null); // a ficha pode apagar a anotação que estava sendo mudada
+    setDetalheId(ex.id);
+  };
   const abrirCarga = (ex: Exercicio) => {
     guardarCargaDigitada();
-    setCargaEdit({ id: ex.id, valor: ex.carga || "" });
+    setCargaEdit({ id: ex.id, valor: cargaNoDia(ex, data)?.carga ?? "" });
   };
-  /** O "ok" grava mesmo sem mudança: confirma que hoje o peso foi o mesmo. */
+  /** O "ok" grava mesmo sem mudança: confirma que hoje o peso foi o mesmo. Em branco, apaga a anotação. */
   const confirmarCarga = () => {
-    if (cargaEdit) onCarga?.(cargaEdit.id, cargaEdit.valor.trim() || undefined);
+    const valor = cargaEdit?.valor.trim();
+    if (emCargaEdit && valor) anotarCarga(emCargaEdit.id, valor, data);
+    else if (emCargaEdit) apagarCarga(emCargaEdit.id, cargaNoDia(emCargaEdit, data)?.em);
     setCargaEdit(null);
   };
 
   const linhas = texto.split("\n");
   const subgrupos = anunciosDeSubgrupo(linhas);
-  /** tem algo para ver na execução: observação escrita ou imagem */
-  const temDetalhe = (ex: Exercicio | undefined) => !!ex?.obs?.trim() || !!ex?.fotos?.length || !!ex?.modelo;
+  /** tem algo para ver na ficha: observação, imagem ou histórico de carga */
+  const temDetalhe = (ex: Exercicio) => !!(ex.obs?.trim() || ex.fotos?.length || ex.modelo || ex.carga);
   const temCadastrado = linhas.some((l) => ehItem(l) && acharExercicio(partesDaLinha(l).nome));
 
-  const peso = (ex: Exercicio, visivel: string) =>
-    cargaEdit?.id === ex.id ? (
+  const peso = (ex: Exercicio, visivel: string) => {
+    const anotada = cargaNoDia(ex, data);
+    return cargaEdit?.id === ex.id ? (
       <span style={{ display: "flex", flex: "1 1 170px", gap: 8 }}>
         <input
           value={cargaEdit.valor}
@@ -200,24 +158,25 @@ export default function ModalTreino({
       <button
         className="toque"
         onClick={() => abrirCarga(ex)}
-        aria-label={ex.carga ? `Mudar o peso de ${visivel}` : `Anotar o peso de ${visivel}`}
+        aria-label={anotada ? `Mudar o peso de ${visivel}` : `Anotar o peso de ${visivel}`}
         style={{
           "--folga": "-6px -10px", display: "flex", alignItems: "center", gap: 6, minHeight: 32, maxWidth: "100%", marginLeft: "auto",
           padding: "4px 10px", borderRadius: Math.max(3, tema.raioP - 2), textAlign: "left",
-          border: `1px ${ex.carga ? "solid" : "dashed"} ${C.borda}`, background: "transparent", color: C.ink,
+          border: `1px ${anotada ? "solid" : "dashed"} ${C.borda}`, background: "transparent", color: C.ink,
           fontSize: 14, lineHeight: 1.3,
         } as React.CSSProperties}
       >
-        {ex.carga ? (
+        {anotada ? (
           <>
-            <span style={{ ...est.num, overflowWrap: "anywhere" }}>{ex.carga}</span>
-            {ex.cargaEm && <span style={{ color: C.soft, fontSize: 13, whiteSpace: "nowrap" }}>{diaMes(ex.cargaEm)}</span>}
+            <span style={{ ...est.num, overflowWrap: "anywhere" }}>{anotada.carga}</span>
+            {anotada.em && <span style={{ color: C.soft, fontSize: 13, whiteSpace: "nowrap" }}>{diaMes(anotada.em)}</span>}
           </>
         ) : (
           <><Icone nome="mais" tam={15} />peso</>
         )}
       </button>
     );
+  };
 
   const visualizacao = (
     <>
@@ -247,9 +206,7 @@ export default function ModalTreino({
           const ex = acharExercicio(nome);
           const feito = marcados.has(chaveNome(nome));
           const alternar = () => alternarFeito(nome);
-          const parado: React.CSSProperties = ex
-            ? { userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", touchAction: "pan-y" }
-            : {};
+          const parado = ex && PARADO;
           return (
             <div key={i} style={{ padding: "10px 0", borderBottom: `1px solid ${C.deep}` }}>
               {subgrupos[i] && <div style={{ ...est.eyebrow, margin: "4px 0 8px" }}>{subgrupos[i]}</div>}
@@ -288,7 +245,7 @@ export default function ModalTreino({
                     {ex && temDetalhe(ex) && (
                       <button
                         className="toque"
-                        onClick={() => setDetalheId(ex.id)}
+                        onClick={() => abrirFicha(ex)}
                         aria-label={`Como executar: ${visivel}`}
                         style={{ "--folga": "-10px", flexShrink: 0, padding: 0, border: "none", background: "transparent", color: C.soft } as React.CSSProperties}
                       >
@@ -297,7 +254,7 @@ export default function ModalTreino({
                     )}
                   </div>
 
-                  {(det || (ex && onCarga)) && (
+                  {(det || ex) && (
                     // séries compridas e o peso em edição descem para a linha de baixo, em vez de se espremer
                     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 12px", marginTop: 4 }}>
                       {det && (
@@ -305,7 +262,7 @@ export default function ModalTreino({
                           {det}
                         </span>
                       )}
-                      {ex && onCarga && peso(ex, visivel)}
+                      {ex && peso(ex, visivel)}
                     </div>
                   )}
                 </div>
@@ -323,7 +280,7 @@ export default function ModalTreino({
 
       {temCadastrado && (
         <p style={{ ...est.dica, marginTop: 18 }}>
-          Segure o dedo num exercício para ver ou fotografar a execução.
+          Segure o dedo num exercício para ver a execução, as fotos e o histórico de carga.
         </p>
       )}
       {conta.feitos > 0 && (
@@ -345,7 +302,7 @@ export default function ModalTreino({
       role="dialog"
       aria-modal="true"
       aria-label={`Treino de ${titulo}`}
-      onPointerDownCapture={() => { segurou.current = false; }}
+      {...raiz}
       style={{ position: "fixed", inset: 0, zIndex: 50, background: C.panel, color: C.ink, display: "flex", flexDirection: "column" }}
     >
       <div style={{ background: C.paper, borderBottom: `1px solid ${C.line}`, paddingTop: "max(12px, env(safe-area-inset-top))", paddingBottom: 12 }}>
@@ -405,73 +362,7 @@ export default function ModalTreino({
         </div>
       )}
 
-      {detalhe && (
-        <div
-          // ao soltar o dedo que segurou o exercício, o clique cai neste fundo:
-          // sem conferir, fecharia a ficha que acabou de abrir
-          onClick={(e) => { if (e.target === e.currentTarget && !segurou.current) setDetalheId(null); }}
-          style={{
-            position: "absolute", inset: 0, zIndex: 10, background: "rgba(0,0,0,0.5)",
-            display: "flex", alignItems: "flex-end", justifyContent: "center",
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Execução de ${partirSubgrupo(detalhe.nome).nome}`}
-            style={{
-              width: "100%", maxWidth: 620, maxHeight: "88%", background: C.panel, display: "flex", flexDirection: "column",
-              borderRadius: `${tema.raio + 4}px ${tema.raio + 4}px 0 0`, boxShadow: "0 -8px 30px rgba(0,0,0,0.25)",
-            }}
-          >
-            <div style={{ overflowY: "auto", overscrollBehavior: "contain", padding: "18px 18px 4px" }}>
-              <p style={{ ...est.dica, display: "flex", alignItems: "center", gap: 8 }}>
-                <i style={{ width: 12, height: 12, borderRadius: 3, flexShrink: 0, background: tipoDaArea(detalhe.area) ? cor(tipoDaArea(detalhe.area)!) : C.soft }} />
-                {rotuloArea(detalhe.area)}
-                {partirSubgrupo(detalhe.nome).grupo && ` · ${partirSubgrupo(detalhe.nome).grupo}`}
-              </p>
-              <h3 style={{ ...est.titulo, fontSize: 21, margin: "4px 0 8px" }}>{partirSubgrupo(detalhe.nome).nome}</h3>
-
-              {detalhe.carga && (
-                <p style={{ margin: "0 0 10px", fontSize: 16 }}>
-                  Último peso: <span style={est.num}>{detalhe.carga}</span>
-                  {detalhe.cargaEm && <span style={{ color: C.soft }}> em {diaMes(detalhe.cargaEm)}</span>}
-                </p>
-              )}
-
-              {detalhe.modelo && (
-                <div style={{ marginBottom: 12 }}>
-                  <ImagensExecucao modelo={detalhe.modelo} nome={partirSubgrupo(detalhe.nome).nome} />
-                </div>
-              )}
-
-              {detalhe.obs?.trim() ? (
-                <p style={{ margin: 0, fontSize: 17, lineHeight: 1.55, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{detalhe.obs}</p>
-              ) : (
-                <p style={{ ...est.dica, fontSize: 15 }}>
-                  {detalhe.fotos?.length || detalhe.modelo
-                    ? "Sem observação escrita, só a imagem."
-                    : fotosNaFicha
-                      ? "Sem observação de execução. Guarde uma foto aqui mesmo, ou escreva em Treinos → Exercícios."
-                      : "Sem observação de execução. Você pode escrever uma em Treinos → Exercícios."}
-                </p>
-              )}
-
-              {/* a foto entra aqui mesmo: é na frente do aparelho que dá vontade de registrar o ajuste */}
-              {fotosNaFicha && (
-                <div style={{ marginTop: 16 }}>
-                  <FotosExercicio ex={detalhe} addFoto={addFoto!} upEx={upEx!} lado={96} />
-                </div>
-              )}
-            </div>
-
-            {/* fora da parte que rola: com texto comprido, fechar continua à mão */}
-            <div style={{ padding: "12px 18px max(16px, env(safe-area-inset-bottom))" }}>
-              <button onClick={() => setDetalheId(null)} style={{ ...est.ghost, width: "100%", minHeight: 48 }}>Fechar</button>
-            </div>
-          </div>
-        </div>
-      )}
+      {detalhe && <FichaExercicio ex={detalhe} onFechar={fecharFicha} />}
     </div>
   );
 }

@@ -37,15 +37,13 @@ interface Props {
   addSalvo: (t: TreinoSalvo) => void;
   upSalvo: (id: string, patch: Partial<TreinoSalvo>) => void;
   delSalvo: (id: string) => void;
-  upEx: (id: string, patch: Partial<Exercicio>) => void;
-  addFoto: (id: string, foto: string) => Promise<string | null>;
   hojeIso: string;
   /** o dia de hoje: seguir um treino guardado marca o que já foi feito hoje */
   hoje: DiaInfo;
   setDia: (patch: Partial<DiaInfo>) => void;
 }
 
-export default function Biblioteca({ salvos, exercicios, addSalvo, upSalvo, delSalvo, upEx, addFoto, hojeIso, hoje, setDia }: Props) {
+export default function Biblioteca({ salvos, exercicios, addSalvo, upSalvo, delSalvo, hojeIso, hoje, setDia }: Props) {
   const { C, est, cor, tema, primario } = useTema();
   const [aberto, setAberto] = useState<string | null>(null);
 
@@ -282,9 +280,7 @@ export default function Biblioteca({ salvos, exercicios, addSalvo, upSalvo, delS
           setDia={setDia}
           tipoPadrao={grupoDe(salvoAberto.cat).tipo}
           diaFeitos="hoje"
-          onCarga={(id, carga) => upEx(id, { carga, cargaEm: carga ? hojeIso : undefined })}
-          upEx={upEx}
-          addFoto={addFoto}
+          data={hojeIso}
         />
       )}
     </>

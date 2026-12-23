@@ -48,14 +48,22 @@ export interface TreinoSalvo {
  */
 export type AreaEx = Exclude<Cat, "aerobico" | "combinado">;
 
+/** A carga usada num dia, em texto livre: "20 kg", "placa 5", "12 cada lado". */
+export interface Anotacao {
+  em: string; // data ISO
+  carga: string;
+}
+
 export interface Exercicio {
   id: string;
   area: AreaEx;
   nome: string;
   obs?: string; // dica de execução, opcional
-  /** carga da última vez, em texto livre: "20 kg", "placa 5", "12 cada lado" */
+  /** a anotação de carga mais nova; quem a grava é src/carga.ts, para a de antes não se perder */
   carga?: string;
   cargaEm?: string; // data ISO em que a carga foi anotada
+  /** as anotações anteriores a essa, da mais antiga à mais nova, uma por dia */
+  historico?: Anotacao[];
   /**
    * Fotos da execução, por referência: o id de cada foto no IndexedDB (ver
    * src/fotos-db.ts). Um data URI aqui é o formato antigo, migrado na abertura.

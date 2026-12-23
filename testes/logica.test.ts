@@ -11,6 +11,9 @@ import {
 import { agendadosNoDia, patchRepeticao, renomearExercicio, lerBackup, VAZIO } from "../src/dados.ts";
 import { chaveDoExercicio, comBiblioteca, itemEquivalente } from "../src/biblioteca.ts";
 import { ITENS } from "../src/biblioteca-itens.ts";
+import {
+  MAX_ANOTACOES, anotacoesDe, anotarCarga, apagarCarga, cargaNoDia, comMedida, marcasDoEixo, mudanca, serieDe,
+} from "../src/carga.ts";
 import { inserirNoTexto, sugerirCategoria, tiposDoTexto, tiposDoTreino } from "../src/areas.ts";
 import {
   abrirLinha, arrumarTexto, escreverLinha, juntarTreino, removerLinha, removerSecao, temTreino, textoDaLinha, tirarTreino,
@@ -464,6 +467,8 @@ test("na primeira vez, os repetidos viram um só, e os treinos e as marcações 
   assert.equal(por("app-puxada-aberta"), undefined);
   assert.deepEqual([por("c")!.nome, por("c")!.carga, por("c")!.fotos, por("c")!.modelo],
     ["[DORSAL (latíssimo)] Puxada alta pronada (aberta)", "50 kg", ["f1"], undefined]);
+  // e a anotação de carga do outro não se perde: entra no histórico
+  assert.deepEqual(por("c")!.historico, [{ em: "2026-11-01", carga: "45 kg" }]);
   assert.equal(d.agendamentos[0].texto,
     "TRÍCEPS\n- [CABEÇA LONGA] Extensão de tríceps acima da cabeça na polia — 3x12\n- [CABEÇA LONGA] Extensão de tríceps acima da cabeça na polia: 2x15\n\nCOSTAS\n- [DORSAL (latíssimo)] Puxada alta pronada (aberta) — 4x10\n- [DELTOIDE POSTERIOR] Remada alta na polia\n- [Lateral] Remada alta na polia 3x10\nTríceps francês na polia é o principal");
   assert.deepEqual(d.dias["2026-12-10"], { f: true, feitos: ["[cabeça longa] extensão de tríceps acima da cabeça na polia", "[lateral] remada alta na polia", "outra coisa"] });
@@ -519,4 +524,105 @@ test("juntar os repetidos acontece uma vez só, e o backup lembra disso", () => 
   // depois disso, dois que ela cadastre com nomes parecidos são escolha dela
   const dois = { ...d, exercicios: [...d.exercicios, { id: "n1", area: "triceps" as const, nome: "Tríceps acima da cabeça na polia", carga: "10 kg" }] };
   assert.equal(comBiblioteca(dois), dois);
+});
+
+/* ---------- o histórico de carga ---------- */
+
+/** O exercício com uma anotação por vez, na ordem dada. */
+const comCargas = (...cargas: [em: string, carga: string][]) =>
+  cargas.reduce((e, [em, carga]) => anotarCarga(e, carga, em), ex("Rosca direta", { area: "biceps", obs: "x" }));
+const serie = (...cargas: string[]) =>
+  serieDe(cargas.map((carga, i) => ({ em: `2026-11-${String(i + 1).padStart(2, "0")}`, carga })));
+
+test("anotar uma carga nova guarda a de antes, uma por dia", () => {
+  const e = comCargas(["2026-11-03", "10 kg"], ["2026-11-10", "12 kg"], ["2026-11-10", "12,5 kg"]);
+  assert.deepEqual([e.carga, e.cargaEm, e.historico], ["12,5 kg", "2026-11-10", [{ em: "2026-11-03", carga: "10 kg" }]]);
+  assert.equal(e.obs, "x");
+  // o mesmo peso em outro dia também conta: é a confirmação de que ele foi usado
+  assert.equal(anotacoesDe(anotarCarga(e, "12,5 kg", "2026-11-17")).length, 3);
+  // quem só tinha a carga, sem histórico, não perde nada
+  const antigo = anotarCarga(ex("Stiff", { carga: "30 kg", cargaEm: "2026-09-06" }), "32 kg", "2026-12-23");
+  assert.deepEqual(antigo.historico, [{ em: "2026-09-06", carga: "30 kg" }]);
+});
+
+test("anotar no treino de um dia que passou não troca a carga mais nova", () => {
+  const e = comCargas(["2026-11-03", "10 kg"], ["2026-11-17", "14 kg"], ["2026-11-10", "12 kg"]);
+  assert.deepEqual([e.carga, e.cargaEm], ["14 kg", "2026-11-17"]);
+  assert.deepEqual(anotacoesDe(e).map((a) => a.carga), ["10 kg", "12 kg", "14 kg"]);
+  // cada dia mostra a dele; sem anotação no dia, a mais nova
+  assert.equal(cargaNoDia(e, "2026-11-10")?.carga, "12 kg");
+  assert.deepEqual(cargaNoDia(e, "2026-11-24"), { em: "2026-11-17", carga: "14 kg" });
+  assert.equal(cargaNoDia(ex("Stiff"), "2026-11-24"), undefined);
+});
+
+test("apagar uma anotação faz valer a anterior", () => {
+  const e = comCargas(["2026-11-03", "10 kg"], ["2026-11-10", "120 kg"]);
+  const sem = apagarCarga(e, "2026-11-10");
+  assert.deepEqual([sem.carga, sem.cargaEm, sem.historico], ["10 kg", "2026-11-03", undefined]);
+  const nada = apagarCarga(sem, "2026-11-03");
+  assert.deepEqual([nada.carga, nada.cargaEm, nada.historico], [undefined, undefined, undefined]);
+  // uma carga sem data, de um backup antigo, também sai
+  assert.equal(apagarCarga(ex("Stiff", { carga: "30 kg" }), undefined).carga, undefined);
+});
+
+test("o histórico tem um teto, e sai a anotação mais antiga", () => {
+  let e = ex("Stiff");
+  for (let i = 0; i < MAX_ANOTACOES + 5; i++) e = anotarCarga(e, `${i} kg`, new Date(Date.UTC(2020, 0, 1 + i)).toISOString().slice(0, 10));
+  const todas = anotacoesDe(e);
+  assert.deepEqual([todas.length, todas[0].carga, e.carga], [MAX_ANOTACOES, "5 kg", `${MAX_ANOTACOES + 4} kg`]);
+});
+
+test("o histórico vai e volta no backup, e o que estiver estragado fica de fora", () => {
+  const ler = (e: object) => lerBackup(JSON.stringify({ dados: { ...VAZIO, exercicios: [{ ...ex("Stiff"), ...e }] } }))!;
+  const e = comCargas(["2026-11-03", "10 kg"], ["2026-11-10", "12 kg"], ["2026-11-17", "14 kg"]);
+  const { dados, descartados } = ler(e);
+  assert.deepEqual([anotacoesDe(dados.exercicios[0]), descartados], [anotacoesDe(e), 0]);
+
+  const ruim = ler({ carga: "20 kg", cargaEm: "2026-11-10", historico: [
+    { em: "2026-11-17", carga: "22 kg" }, { em: "2026-13-40", carga: "9 kg" }, { em: "2026-11-03", carga: "  " }, null, "x",
+    { em: "2026-11-10", carga: "outra do mesmo dia" }, { em: "2026-11-01", carga: "18 kg" },
+  ] });
+  const lido = ruim.dados.exercicios[0];
+  // fora de ordem, a mais nova assume o lugar; no mesmo dia, vale a que estava como atual
+  assert.deepEqual([lido.carga, lido.cargaEm], ["22 kg", "2026-11-17"]);
+  assert.deepEqual(lido.historico, [{ em: "2026-11-01", carga: "18 kg" }, { em: "2026-11-10", carga: "20 kg" }]);
+  assert.equal(ruim.descartados, 4);
+  // um backup de antes do histórico continua igual, com data ou sem
+  assert.deepEqual([ler({ carga: "20 kg", cargaEm: "2026-11-10" }).dados.exercicios[0].historico, ler({ carga: "20 kg" }).dados.exercicios[0].carga], [undefined, "20 kg"]);
+});
+
+test("o gráfico lê o número da carga escrita de qualquer jeito", () => {
+  const ns = (...cargas: string[]) => { const s = serie(...cargas); return [s.medida, s.pontos.map((p) => p.n)]; };
+  assert.deepEqual(ns("10kg", "12,5 kg", "15.5 quilos", "20 k"), ["kg", [10, 12.5, 15.5, 20]]);
+  assert.deepEqual(ns("placa 5", "6 placas", "7ª placa"), ["placa", [5, 6, 7]]);
+  assert.deepEqual(ns("3x12 20 kg", "2 x 10kg", "4 séries com 30 kg"), ["kg", [20, 10, 30]]);
+  assert.deepEqual(ns("3 séries de 12 repetições", "3x15"), ["rep", [12, 15]]);
+  assert.deepEqual(ns("30 segundos", "45s"), ["s", [30, 45]]);
+  // sem medida nenhuma vale o número; sem medida no meio das outras, vale a delas
+  assert.deepEqual(ns("12 cada lado", "14"), ["", [12, 14]]);
+  assert.deepEqual(ns("10 kg", "12", "14 kg"), ["kg", [10, 12, 14]]);
+  assert.deepEqual(ns("20 kg de aquecimento, depois 30 kg"), ["kg", [30]]);
+  // kg e placas não se comparam: vale a medida da mais nova
+  assert.deepEqual(ns("20 kg", "22 kg", "9 placas"), ["placa", [9]]);
+  // a que tem as duas serve às duas, e fica a que mostra mais da história
+  assert.deepEqual(ns("6 placas", "7 placas", "12,5kg (na polia) / 8 placas no pulley"), ["placa", [6, 7, 8]]);
+  // o que não tem número fica só na lista
+  assert.deepEqual(ns("elástico roxo", "10 kg"), ["kg", [10]]);
+  assert.deepEqual(ns("elástico roxo"), ["", []]);
+});
+
+test("a evolução é dita com a medida, e o eixo tem números redondos", () => {
+  const de = (...cargas: string[]) => { const s = serie(...cargas); return mudanca(s.pontos, s.medida); };
+  assert.equal(de("20 kg", "18 kg", "22,5 kg"), "+2,5 kg");
+  assert.equal(de("9 placas", "8 placas"), "−1 placa");
+  assert.equal(de("20 kg", "25 kg", "20 kg"), "");
+  assert.equal(comMedida(1234.5, "kg"), "1.234,5 kg");
+  assert.deepEqual(marcasDoEixo([20, 22.5]), [20, 21, 22, 23]);
+  assert.deepEqual(marcasDoEixo([7, 8]), [7, 8]);
+  assert.deepEqual(marcasDoEixo([20, 20]), [15, 20, 25]);
+  assert.deepEqual(marcasDoEixo([0]), [0, 1]);
+  for (const ns of [[10, 17], [2.5, 40], [100, 102.5], [1, 1], [7.9, 12.5], [5, 180], [0.5, 0.5]]) {
+    const m = marcasDoEixo(ns);
+    assert.ok(m.length >= 2 && m.length <= 5 && m[0] <= Math.min(...ns) && m[m.length - 1] >= Math.max(...ns) && m[0] >= 0, `${ns}: ${m}`);
+  }
 });

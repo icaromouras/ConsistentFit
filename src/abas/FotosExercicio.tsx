@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import type { Exercicio } from "../types";
 import { useTema } from "../tema-ctx";
+import { useAcoes } from "../acoes-ctx";
 import { MAX_FOTOS, prepararFoto, ErroFoto } from "../fotos";
 import { apagarFotos } from "../fotos-db";
 import { partirSubgrupo } from "../treino-texto";
@@ -10,9 +11,6 @@ import Visor from "./Visor";
 
 interface Props {
   ex: Exercicio;
-  /** grava a foto já reduzida; devolve mensagem de erro, ou null se entrou */
-  addFoto: (id: string, foto: string) => Promise<string | null>;
-  upEx: (id: string, patch: Partial<Exercicio>) => void;
   /** lado da miniatura em px */
   lado?: number;
   /** mostra o rótulo "Fotos" em cima (cartão de cadastro) */
@@ -21,11 +19,12 @@ interface Props {
 
 /**
  * Tira de fotos de um exercício: miniaturas, o botão de adicionar e o visor em
- * tela cheia. É a mesma peça no cadastro (Treinos → Exercícios) e na ficha de
- * execução do treino, para as duas telas não divergirem.
+ * tela cheia. É a mesma peça no cadastro (Treinos → Exercícios) e na ficha do
+ * exercício, para as duas telas não divergirem.
  */
-export default function FotosExercicio({ ex, addFoto, upEx, lado = 68, rotulo }: Props) {
+export default function FotosExercicio({ ex, lado = 68, rotulo }: Props) {
   const { C, est, tema } = useTema();
+  const { addFoto, upEx } = useAcoes();
   const entradaRef = useRef<HTMLInputElement>(null);
   const [processando, setProcessando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);

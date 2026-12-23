@@ -7,6 +7,8 @@ import {
   parseIso, renomearExercicio, salvar, treinou,
 } from "./dados";
 import { comBiblioteca } from "./biblioteca";
+import { anotarCarga, apagarCarga } from "./carga";
+import { AcoesCtx, type Acoes } from "./acoes-ctx";
 import { MAX_FOTOS } from "./fotos";
 import {
   ajustarFotos, apagarFotos, coletarLixo, ehDataUri, fotosDe, guardarFoto, internalizarFotos,
@@ -144,8 +146,8 @@ export default function App() {
 
   const addEx = useCallback((e: Exercicio) =>
     mudar((d) => ({ ...d, exercicios: [...d.exercicios, e] })), [mudar]);
-  const upEx = useCallback((id: string, patch: Partial<Exercicio>) =>
-    mudar((d) => ({ ...d, exercicios: d.exercicios.map((e) => (e.id === id ? { ...e, ...patch } : e)) })), [mudar]);
+  const mudarEx = useCallback((id: string, fn: (e: Exercicio) => Exercicio) =>
+    mudar((d) => ({ ...d, exercicios: d.exercicios.map((e) => (e.id === id ? fn(e) : e)) })), [mudar]);
   const renomearEx = useCallback((id: string, nome: string) =>
     mudar((d) => renomearExercicio(d, id, nome)), [mudar]);
   const delEx = useCallback((id: string) => {
@@ -172,12 +174,16 @@ export default function App() {
     } catch (err) {
       return mensagemDeFalha(err);
     }
-    mudar((d) => ({
-      ...d,
-      exercicios: d.exercicios.map((e) => (e.id === id ? { ...e, fotos: [...(e.fotos ?? []), ref] } : e)),
-    }));
+    mudarEx(id, (e) => ({ ...e, fotos: [...(e.fotos ?? []), ref] }));
     return null;
-  }, [mudar]);
+  }, [mudarEx]);
+
+  const acoes = useMemo((): Acoes => ({
+    addFoto,
+    upEx: (id, patch) => mudarEx(id, (e) => ({ ...e, ...patch })),
+    anotarCarga: (id, carga, em) => mudarEx(id, (e) => anotarCarga(e, carga, em)),
+    apagarCarga: (id, em) => mudarEx(id, (e) => apagarCarga(e, em)),
+  }), [addFoto, mudarEx]);
 
   /**
    * Na abertura: pede ao navegador que não apague os dados do app quando faltar
@@ -267,6 +273,7 @@ export default function App() {
 
   return (
     <TemaCtx.Provider value={ctx}>
+      <AcoesCtx.Provider value={acoes}>
       <div
         style={{
           minHeight: "100svh", maxWidth: 620, margin: "0 auto", background: C.paper, color: C.ink, fontFamily: FONTE.sans,
@@ -323,8 +330,6 @@ export default function App() {
             upAg={upAg}
             delAg={delAg}
             addSalvo={addSalvo}
-            upEx={upEx}
-            addFoto={addFoto}
             totais={totais}
             hojeIso={hoje}
           />
@@ -359,8 +364,6 @@ export default function App() {
                 addSalvo={addSalvo}
                 upSalvo={upSalvo}
                 delSalvo={delSalvo}
-                upEx={upEx}
-                addFoto={addFoto}
                 hojeIso={hoje}
                 hoje={dados.dias[hoje] || {}}
                 setDia={(patch) => setDia(hoje, patch)}
@@ -370,10 +373,8 @@ export default function App() {
                 exercicios={dados.exercicios}
                 hojeIso={hoje}
                 addEx={addEx}
-                upEx={upEx}
                 renomearEx={renomearEx}
                 delEx={delEx}
-                addFoto={addFoto}
                 abertas={areasAbertas}
                 setAbertas={setAreasAbertas}
               />
@@ -440,6 +441,7 @@ export default function App() {
           </div>
         )}
       />
+      </AcoesCtx.Provider>
     </TemaCtx.Provider>
   );
 }

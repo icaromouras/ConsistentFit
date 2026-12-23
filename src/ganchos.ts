@@ -41,6 +41,72 @@ export function useAcompanhar(
   }, []);
 }
 
+let travas = 0;
+let overflowAntes = "";
+
+/** Com uma tela aberta por cima, a de baixo não rola. Telas empilhadas contam juntas. */
+export function useTravarRolagem() {
+  useEffect(() => {
+    if (travas++ === 0) {
+      overflowAntes = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+    }
+    return () => {
+      if (--travas === 0) document.body.style.overflow = overflowAntes;
+    };
+  }, []);
+}
+
+const SEGURAR_MS = 450;
+const TOLERANCIA_PX = 12; // arrastar mais que isso é rolagem, não "segurar"
+
+/** Vai com `segurar`: sem isto, o iPhone seleciona o texto ou abre o menu da imagem. */
+export const PARADO: React.CSSProperties = {
+  userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", touchAction: "pan-y",
+};
+
+/**
+ * Segurar o dedo num exercício, que em todo o app abre a ficha dele. `segurar(v)`
+ * dá as propriedades de cada pedaço que responde ao gesto; `raiz`, as do elemento
+ * que envolve todos eles. Ao soltar o dedo vem ainda um clique, que não é um toque
+ * novo: enquanto `segurou.current` for verdade, quem o recebe o ignora.
+ */
+export function useSegurar<T>(aoSegurar: (v: T, el: Element) => void) {
+  const relogio = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const inicio = useRef<{ x: number; y: number } | null>(null);
+  const segurou = useRef(false);
+
+  const cancelar = () => {
+    clearTimeout(relogio.current);
+    inicio.current = null;
+  };
+  useEffect(() => cancelar, []);
+
+  const segurar = (v: T | undefined): React.HTMLAttributes<HTMLElement> => v === undefined ? {} : {
+    onPointerDown: (e) => {
+      cancelar();
+      const el = e.currentTarget;
+      inicio.current = { x: e.clientX, y: e.clientY };
+      relogio.current = setTimeout(() => {
+        segurou.current = true;
+        navigator.vibrate?.(15);
+        cancelar();
+        aoSegurar(v, el);
+      }, SEGURAR_MS);
+    },
+    onPointerMove: (e) => {
+      const i = inicio.current;
+      if (i && Math.hypot(e.clientX - i.x, e.clientY - i.y) > TOLERANCIA_PX) cancelar();
+    },
+    onPointerUp: cancelar,
+    onPointerLeave: cancelar,
+    onPointerCancel: cancelar,
+    onContextMenu: (e) => e.preventDefault(),
+  };
+  const raiz = { onPointerDownCapture: () => { segurou.current = false; } };
+  return { segurar, raiz, segurou };
+}
+
 /** A data de hoje, acompanhando a virada do dia com o app aberto ou voltando do segundo plano. */
 export function useHoje(): string {
   const [hoje, setHoje] = useState(hojeIso);

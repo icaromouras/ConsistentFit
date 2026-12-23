@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import type { AreaEx, Exercicio } from "../types";
 import { diaMes } from "../temas";
 import { useTema } from "../tema-ctx";
+import { useAcoes } from "../acoes-ctx";
 import { AREAS, repartirPorSubgrupo, rotuloArea, tipoDaArea } from "../areas";
 import { exercicioVazio, nomeOuSemNome, uid } from "../dados";
 import {
@@ -14,17 +15,16 @@ import Icone from "../Icone";
 import AreaTexto from "./AreaTexto";
 import FotosExercicio from "./FotosExercicio";
 import FotoImg from "./FotoImg";
+import HistoricoCarga from "./HistoricoCarga";
 import ImagensExecucao from "./ImagensExecucao";
 
 interface Props {
   exercicios: Exercicio[];
   hojeIso: string;
   addEx: (e: Exercicio) => void;
-  upEx: (id: string, patch: Partial<Exercicio>) => void;
   /** troca o nome no catálogo e nos treinos que usam o exercício */
   renomearEx: (id: string, nome: string) => void;
   delEx: (id: string) => void;
-  addFoto: (id: string, foto: string) => Promise<string | null>;
   /** áreas abertas; a lista começa toda fechada, para achar o grupo do dia sem rolar por todos */
   abertas: ReadonlySet<AreaEx>;
   setAbertas: Dispatch<SetStateAction<ReadonlySet<AreaEx>>>;
@@ -32,14 +32,17 @@ interface Props {
 
 const comGrupo = (grupo: string | null, nome: string) => (grupo ? `[${grupo}] ${nome}` : nome);
 
-export default function Exercicios({ exercicios, hojeIso, addEx, upEx, renomearEx, delEx, addFoto, abertas, setAbertas }: Props) {
+export default function Exercicios({ exercicios, hojeIso, addEx, renomearEx, delEx, abertas, setAbertas }: Props) {
   const { C, est, cor, tema, primario, pilula } = useTema();
+  const { upEx, anotarCarga, apagarCarga } = useAcoes();
   const [busca, setBusca] = useState("");
 
-  /* O nome em edição fica à parte e só vai para o catálogo ao terminar: assim o
-     card não salta de seção a cada letra, e a troca chega de uma vez, inteira,
-     aos treinos que usam o exercício. O resto da ficha grava a cada letra. */
-  const [edicao, setEdicao] = useState<{ id: string; nome: string } | null>(null);
+  /* O nome e a carga em edição ficam à parte e só vão para o catálogo ao terminar:
+     assim o card não salta de seção a cada letra, a troca de nome chega inteira aos
+     treinos que usam o exercício, e uma carga pela metade não entra no histórico. O
+     resto da ficha grava a cada letra. `carga` só existe depois de digitada: até lá,
+     o campo mostra a do catálogo, que muda se a pessoa apagar uma anotação. */
+  const [edicao, setEdicao] = useState<{ id: string; nome: string; carga?: string } | null>(null);
   /** o campo "novo subgrupo" aberto; `antes` é o subgrupo a que o × volta */
   const [subgrupoNovo, setSubgrupoNovo] = useState<{ valor: string; antes: string | null } | null>(null);
 
@@ -63,13 +66,23 @@ export default function Exercicios({ exercicios, hojeIso, addEx, upEx, renomearE
     return nomeOuSemNome(comGrupo(canonico, resto.trim()));
   };
 
+  /** O que está no campo da carga. */
+  const cargaNoCampo = (e: Exercicio) => edicao?.carga ?? e.carga ?? "";
+  /** A carga digitada é outra: a que já estava, sem mudança, não ganha a data de hoje. */
+  const cargaMudou = (e: Exercicio) => cargaNoCampo(e).trim() !== (e.carga ?? "").trim();
+
   /** Termina a edição aberta, seja pelo "pronto", por abrir outro cartão ou por sair da tela. */
   const concluir = () => {
     const e = edicao && exercicios.find((x) => x.id === edicao.id);
     if (e && edicao) {
+      if (cargaMudou(e)) {
+        const carga = cargaNoCampo(e).trim();
+        if (carga) anotarCarga(e.id, carga, hojeIso);
+        else apagarCarga(e.id, e.cargaEm); // volta a valer a anterior, se houver
+      }
       if (!semNome(edicao.nome)) renomearEx(e.id, nomeFinal(e, edicao.nome));
       // sem nome nem nada anotado não serve para nada; o que já tinha nome fica com o de antes
-      else if (exercicioVazio(e)) delEx(e.id);
+      else if (exercicioVazio({ ...e, carga: cargaNoCampo(e) })) delEx(e.id);
       else if (semNome(e.nome)) renomearEx(e.id, nomeFinal(e, edicao.nome));
     }
     setEdicao(null);
@@ -78,11 +91,17 @@ export default function Exercicios({ exercicios, hojeIso, addEx, upEx, renomearE
 
   useAoSair((como) => {
     if (como === "fechou") return concluir();
-    // o app foi para segundo plano e pode não voltar: guarda o nome, sem fechar o
-    // cartão. Um nome pela metade igual ao de outro exercício espera, para os
-    // treinos dos dois não se misturarem.
+    // o app foi para segundo plano e pode não voltar: guarda a carga e o nome, sem
+    // fechar o cartão. Um nome pela metade igual ao de outro exercício espera, para
+    // os treinos dos dois não se misturarem.
     const e = edicao && exercicios.find((x) => x.id === edicao.id);
-    if (!e || !edicao || semNome(edicao.nome)) return;
+    if (!e || !edicao) return;
+    const carga = cargaNoCampo(e).trim();
+    if (carga && cargaMudou(e)) {
+      anotarCarga(e.id, carga, hojeIso);
+      setEdicao({ ...edicao, carga: undefined });
+    }
+    if (semNome(edicao.nome)) return;
     const nome = nomeFinal(e, edicao.nome);
     if (!exercicios.some((x) => x.id !== e.id && chaveNome(x.nome) === chaveNome(nome))) renomearEx(e.id, nome);
   });
@@ -284,21 +303,19 @@ export default function Exercicios({ exercicios, hojeIso, addEx, upEx, renomearE
         </label>
         <label style={{ display: "block", marginBottom: 14 }}>
           <span style={{ ...est.dica, display: "block", marginBottom: 6 }}>
-            Peso da última vez{(e.carga || "").trim() && e.cargaEm && ` (anotado em ${diaMes(e.cargaEm)})`}
+            Peso da última vez{cargaNoCampo(e).trim()
+              && (cargaMudou(e) ? " (anotado hoje)" : e.cargaEm && ` (anotado em ${diaMes(e.cargaEm)})`)}
           </span>
           <input
-            value={e.carga || ""}
-            onChange={(ev) => {
-              const carga = ev.target.value;
-              // a data acompanha a carga: sem carga, não há "última vez"
-              upEx(e.id, { carga, cargaEm: carga.trim() ? hojeIso : undefined });
-            }}
+            value={cargaNoCampo(e)}
+            onChange={(ev) => setEdicao({ ...edicao, carga: ev.target.value })}
             placeholder="Ex: 20 kg, placa 5"
             style={est.input}
           />
         </label>
+        {e.carga && <div style={{ marginBottom: 18 }}><HistoricoCarga ex={e} /></div>}
         <div style={{ marginBottom: 16 }}>
-          <FotosExercicio ex={{ ...e, nome: edicao.nome }} addFoto={addFoto} upEx={upEx} rotulo />
+          <FotosExercicio ex={{ ...e, nome: edicao.nome }} rotulo />
         </div>
         <div style={{ display: "flex", gap: 8 }}>
           <button style={{ ...primario(), flex: 1 }} onClick={concluir}>Pronto</button>
@@ -306,7 +323,7 @@ export default function Exercicios({ exercicios, hojeIso, addEx, upEx, renomearE
             style={{ ...est.ghost, minHeight: 48, color: C.perigo }}
             onClick={() => {
               const nome = nomeOuSemNome(semNome(edicao.nome) ? e.nome : edicao.nome);
-              if (exercicioVazio({ ...e, nome: edicao.nome }) || confirm(`Excluir "${partirSubgrupo(nome).nome}"?`)) {
+              if (exercicioVazio({ ...e, nome: edicao.nome, carga: cargaNoCampo(e) }) || confirm(`Excluir "${partirSubgrupo(nome).nome}"?`)) {
                 delEx(e.id);
                 setEdicao(null);
                 setSubgrupoNovo(null);

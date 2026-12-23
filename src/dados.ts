@@ -1,5 +1,6 @@
-import type { Agendamento, AreaEx, Cat, Cores, Dados, DiaInfo, Exercicio, Repet, TemaId, Tipo, TreinoSalvo } from "./types";
+import type { Agendamento, Anotacao, AreaEx, Cat, Cores, Dados, DiaInfo, Exercicio, Repet, TemaId, Tipo, TreinoSalvo } from "./types";
 import { comBiblioteca, itemDaBiblioteca } from "./biblioteca.ts";
+import { comAnotacoes } from "./carga.ts";
 import { EH_FOTO, LIMITE_FOTO_CHARS, MAX_FOTOS } from "./fotos.ts";
 import { chaveNome, indiceDoCatalogo, partirSubgrupoEmEdicao, semNome, trocarNosTreinos } from "./treino-texto.ts";
 
@@ -228,13 +229,23 @@ export function renomearExercicio(dados: Dados, id: string, para: string): Dados
 /* ---------- backup: exportar e importar ---------- */
 
 const VERSAO_BACKUP = 1;
-const CHAVE_DIA = /^\d{4}-\d{2}-\d{2}$/;
+const CHAVE_DIA = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const REPETS: Repet[] = ["nunca", "semanal", "quinzenal", "mensal"];
 const TIPOS_VALIDOS: Tipo[] = ["f", "c", "a"];
 const CATS: Cat[] = ["aerobico", "core", "biceps", "triceps", "ombro", "costas", "peito", "inferiores", "mobilidade", "combinado"];
 const AREAS_EX: AreaEx[] = ["inferiores", "core", "peito", "ombro", "biceps", "triceps", "costas", "mobilidade"];
 const TEMAS_VALIDOS: TemaId[] = ["papel", "carbono", "nevoa", "fita"];
 const HEX = /^#[0-9a-fA-F]{6}$/;
+
+/** Uma carga é texto livre, mas curto; em branco não é carga. */
+const lerCarga = (v: unknown) => (typeof v === "string" && v.trim() ? v.slice(0, 60) : undefined);
+
+/** Uma anotação de carga do arquivo, ou nada se faltar o dia ou o texto. */
+const lerAnotacao = (v: unknown): Anotacao[] => {
+  if (!ehObj(v) || typeof v.em !== "string" || !CHAVE_DIA.test(v.em)) return [];
+  const carga = lerCarga(v.carga);
+  return carga ? [{ em: v.em, carga }] : [];
+};
 
 export function nomeArquivoBackup(d = new Date()): string {
   return `consistentfit-${iso(d.getFullYear(), d.getMonth(), d.getDate())}.json`;
@@ -363,24 +374,27 @@ export function lerBackup(texto: string): ResultadoImport | null {
         descartados++;
         return;
       }
-      const carga = typeof e.carga === "string" && e.carga.trim() ? e.carga.slice(0, 60) : undefined;
+      const historico: unknown[] = Array.isArray(e.historico) ? e.historico : [];
+      const deAntes = historico.flatMap(lerAnotacao);
+      descartados += historico.length - deAntes.length;
+      // a atual vem na frente: se o histórico repetir o dia dela, é ela que vale
+      const anotacoes = [...lerAnotacao({ em: e.cargaEm, carga: e.carga }), ...deAntes];
       // só entram data URIs de imagem: o valor vai direto para um <img src>
       const brutas: unknown[] = Array.isArray(e.fotos) ? e.fotos : [];
       const fotos = brutas
         .filter((f): f is string => typeof f === "string" && f.length <= LIMITE_FOTO_CHARS && EH_FOTO.test(f))
         .slice(0, MAX_FOTOS);
       descartados += brutas.length - fotos.length;
-      const lido: Exercicio = {
+      const base: Exercicio = {
         id: "",
         area: e.area as AreaEx,
         nome: e.nome,
         obs: typeof e.obs === "string" && e.obs.trim() ? e.obs : undefined,
-        carga,
-        // a data só faz sentido acompanhando uma carga
-        cargaEm: carga && typeof e.cargaEm === "string" && CHAVE_DIA.test(e.cargaEm) ? e.cargaEm : undefined,
+        carga: lerCarga(e.carga),
         fotos: fotos.length ? fotos : undefined,
         modelo: typeof e.modelo === "string" ? itemDaBiblioteca(e.modelo)?.id : undefined,
       };
+      const lido = anotacoes.length ? comAnotacoes(base, anotacoes) : base;
       if (exercicioVazio(lido)) descartados++;
       else exercicios.push({ ...lido, id: idUnico(e.id) });
     });

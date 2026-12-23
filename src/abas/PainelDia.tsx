@@ -39,11 +39,10 @@ interface Props {
   upAg: (id: string, patch: Partial<Agendamento>) => void;
   delAg: (id: string) => void;
   addSalvo: (t: TreinoSalvo) => void;
-  upEx: (id: string, patch: Partial<Exercicio>) => void;
-  addFoto: (id: string, foto: string) => Promise<string | null>;
+  hojeIso: string;
 }
 
-export default function PainelDia({ k, dia, agendamentos, salvos, exercicios, setDia, addAg, upAg, delAg, addSalvo, upEx, addFoto }: Props) {
+export default function PainelDia({ k, dia, agendamentos, salvos, exercicios, setDia, addAg, upAg, delAg, addSalvo, hojeIso }: Props) {
   const { C, est, chip, primario, tipos, tema } = useTema();
   const data = parseIso(k);
   const diaDoMes = `${data.getDate()} de ${MESES[data.getMonth()].toLowerCase()}`;
@@ -391,9 +390,8 @@ export default function PainelDia({ k, dia, agendamentos, salvos, exercicios, se
           onFechar={() => setAberto(null)}
           dia={dia}
           setDia={(patch) => setDia(k, patch)}
-          onCarga={(id, carga) => upEx(id, { carga, cargaEm: carga ? k : undefined })}
-          upEx={upEx}
-          addFoto={addFoto}
+          // a carga é a que se usou: num dia que ainda não chegou, vale como a de hoje
+          data={k > hojeIso ? hojeIso : k}
         />
       )}
     </div>
