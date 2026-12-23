@@ -364,6 +364,21 @@ test("não mexe no que a pessoa escreveu nem troca as fotos dela", () => {
   assert.equal(d.exercicios[1].nome, vazio.nome);
 });
 
+test("o nome que era apelido de outro exercício passa para o que ganhou só para ele", () => {
+  const item = (id: string) => ITENS.find((i) => i.id === id)!;
+  const novo = "supino-baixo-para-cima-halteres", antigo = "supino-declinado-halteres";
+  const meu = { ...ex("[Inferior] Supino inclinado de baixo pra cima com halteres", { carga: "10 kg", modelo: antigo, obs: item(antigo).obs }), id: "s" };
+  const meu2 = { ...meu, id: "t", obs: "Do meu jeito" };
+  const extra = { biblioteca: ITENS.map((i) => i.id).filter((i) => i !== novo), unificado: true };
+  const d = catalogo([meu, meu2], extra);
+  assert.deepEqual(d.exercicios, [{ ...meu, modelo: novo, obs: item(novo).obs }, { ...meu2, modelo: novo }]);
+  // depois de entregue, não mexe mais
+  assert.equal(comBiblioteca(d), d);
+  // e o de verdade, com o banco declinado, continua com a figura dele
+  const outro = ex("Supino declinado com halteres", { modelo: antigo, obs: item(antigo).obs });
+  assert.deepEqual(catalogo([outro], extra).exercicios[0], outro);
+});
+
 test("os novos entram nos subgrupos que a pessoa já usa, com a grafia dela", () => {
   const d = catalogo([ex("[medio] Flexão"), ex("[Posteriores] Mesa flexora", { area: "inferiores" }), ex("[Frontal] Meu", { area: "ombro" })]);
   const nome = (id: string) => d.exercicios.find((e) => e.modelo === id)!.nome;

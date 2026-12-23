@@ -14,7 +14,6 @@ export default [
 passo("agachamento-bulgaro-smith",1,1,[62,9],["quad","gluteo"]),
 passo("afundo-smith",1,0,[62,9],["quad","gluteo"]),
 passo("agachamento-bulgaro-halteres",0,1,[66,9],["quad","gluteo"]),
-passo("afundo-halteres",0,0,[66,9],["quad","gluteo"]),
 {id:"agachamento-goblet",cam:[40,8],mus:["quad","gluteo"],seta:[(r)=>r.barra],f:(t)=>{const y=m(.93,.42,t),inc=m(3,20,t),T=pe(inc),z=m(0,-.24,t);const c=V(0,y,z).add(v(T(0,.42,.24)));return{pose:{quadril:{p:[0,y,z],inc},cabeca:[-inc*.6,0],pes:par({p:[.21,0,.02],dir:[.45,0,1],joe:[.55,0,1]}),maos:par({p:[.050,c.y,c.z],g:[-.2,.0,-1],dir:[-.25,.9,.15],cot:[.35,-1,.1],solta:.55})},monta(A,b){A.halter([0,c.y-.01,c.z],[0,1,0],.07);return{barra:c.clone().add(V(.13,-.05,0))};}};}},
 {id:"subida-banco-halteres",cam:[64,9],mus:["quad","gluteo"],seta:["L"],f:(t)=>{const h=.40;return{pose:{quadril:{p:[0,m(.91,h+.945,t),m(-.02,.34,t)],inc:m(16,2,t)},pes:{L:{p:[.11,h,.36],dir:[.05,0,1],joe:[.08,.1,1]},R:t<.5?{p:[-.11,m(0,h,t*2)*1,m(-.10,.05,t*2)],dir:[0,0,1]}:{p:[-.11,h,m(.05,.34,t*2-1)],dir:[0,0,1]}},maos:pend()},monta(A,b){A.caixa([0,h/2,.38],[.62,h,.46],mat.caixa);A.pts.push(V(.31,0,.6),V(-.31,0,.6));H(A,b,.06);return{};}};}},
 ponte("elevacao-pelvica-smith",1,[64,10]), ponte("elevacao-pelvica-halter",0,[64,10]),

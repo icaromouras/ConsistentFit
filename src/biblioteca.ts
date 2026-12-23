@@ -245,13 +245,17 @@ export function comBiblioteca(gravados: Dados): Dados {
   // o que a pessoa já tem fica como está: só ganha o que ainda estava em branco
   const jaTem = new Set<string>();
   const exercicios = dados.exercicios.map((e) => {
-    const item = itemDaBiblioteca(e.modelo) ?? itemEquivalente(e);
+    const igual = itemEquivalente(e);
+    // o nome que servia de apelido a outro exercício ganhou o dele: a figura e o texto do app passam para o certo
+    const trocou = !!igual && !!e.modelo && e.modelo !== igual.id && !entregues.has(igual.id);
+    const item = trocou ? igual : itemDaBiblioteca(e.modelo) ?? igual;
     if (!item || entregues.has(item.id)) return e;
     jaTem.add(item.id);
+    const emBranco = !e.obs?.trim() || (trocou && TEXTOS_DO_APP.has(e.obs));
     return {
       ...e,
-      obs: e.obs?.trim() ? e.obs : item.obs,
-      modelo: e.modelo ?? (e.fotos?.length ? undefined : item.id),
+      obs: emBranco ? item.obs : e.obs,
+      modelo: e.modelo || !e.fotos?.length ? item.id : undefined,
     };
   });
 

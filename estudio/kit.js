@@ -24,8 +24,8 @@ export const pe=(inc=0)=>{const i=inc*G;return(x,c,n)=>[x,c*Math.cos(i)-n*Math.s
 /** direção no plano de lado: 0 = para baixo, 90 = à frente, 180 = para cima */
 export const sag=(a,fora=0)=>[fora,-Math.cos(a*G),Math.sin(a*G)];
 /** polia dupla: uma torre de cada lado, puxador em cada mão (cruz = cabos cruzados) */
-export const dupla=(A,b,{alt,x=1.35,z=0,txt,cruz,maos=["L","R"],sem,ro=1})=>{const o={};for(const[s,k]of[["L",1],["R",-1]])o[s]=A.torre({x:k*x,z,giro:-k*90,alt});for(const s of maos){const t=cruz?o[s==="L"?"R":"L"]:o[s];if(sem){const p=b.ult[s].mao.clone();A.bola(p.clone().add(o[cruz?(s==="L"?"R":"L"):s].clone().sub(p).normalize().multiplyScalar(.03)),.02,A.constructor.preto);A.cabo(p,t);}else A.puxador(b.ult[s].mao,b.ult[s].g,t);}
-  const e=ro>0?o.L:o.R;return{o,rot:txt?[[txt,e,alt>1.6?-ro*70:-ro*60,alt>1.6?-60:alt<.4?-95:-90]]:[]};};
+export const dupla=(A,b,{alt,x=1.35,z=0,txt,cruz,maos=["L","R"],sem,ro=1,dx,dy})=>{const o={};for(const[s,k]of[["L",1],["R",-1]])o[s]=A.torre({x:k*x,z,giro:-k*90,alt});for(const s of maos){const t=cruz?o[s==="L"?"R":"L"]:o[s];if(sem){const p=b.ult[s].mao.clone();A.bola(p.clone().add(o[cruz?(s==="L"?"R":"L"):s].clone().sub(p).normalize().multiplyScalar(.03)),.02,A.constructor.preto);A.cabo(p,t);}else A.puxador(b.ult[s].mao,b.ult[s].g,t);}
+  const e=ro>0?o.L:o.R;return{o,rot:txt?[[txt,e,dx??(alt>1.6?-ro*70:-ro*60),dy??(alt>1.6?-60:alt<.4?-95:-90)]]:[]};};
 /** torre única; rótulo do ajuste da polia */
 export const uma=(A,{alt,x=0,z=0,giro=0,txt,dx=0,dy,h})=>{const o=A.torre({x,z,giro,alt,h});return{o,rot:txt?[[txt,o,dx,dy??(alt>1.6?-60:alt<.4?95:-90)]]:[]};};
 export const no=(a,b,orig,k=.13)=>{const c=v(a).add(v(b)).multiplyScalar(.5);return c.add(v(orig).sub(c).normalize().multiplyScalar(k));};
@@ -65,3 +65,10 @@ export const flexao=(q,inc,y)=>{let a=-90,b=110;for(let i=0;i<30;i++){const k=(a
 export const peR=(inc,gi)=>{const T=pe(inc),c=Math.cos(gi*G),s=Math.sin(gi*G);return(x,k,n)=>T(x*c+n*s,k,-x*s+n*c);};
 /** perna dobrada: u = direção da coxa, w = da canela; pl = ponta do pé esticada, em graus */
 export const dobrada=(u,w,pl=20)=>{const U=unit(u),W=unit(w),c=Math.cos(pl*G),s=Math.sin(pl*G);return{co:U,ca:W,joe:U,dir:U.map((x,i)=>c*x+s*W[i]),cima:U.map((x,i)=>s*x-c*W[i])};};
+/** corpo reto de bruços, `a` graus acima do chão, com a ponta dos pés parada em zp; `ombro` = [y, z] dos ombros */
+export const rampa=({a,zp=-.9,afast=.07,cabeca=[-6,0]})=>{const p=Math.min(78,97-a),t=p*G,so=SO*Math.max(0,(p-30)/48),ay=so+.088*Math.cos(t)+.125*Math.sin(t),az=zp+.088*Math.sin(t)-.125*Math.cos(t),s=Math.sin(a*G),c=Math.cos(a*G);
+  return{ombro:[ay+1.335*s-.026,az+1.335*c],pose:{quadril:{p:[0,ay+.879*s,az+.879*c],inc:90-a},coluna:[0,0,0],cabeca,pes:par({p:[afast,so,zp],dir:[0,0,1],joe:[0,-1,.2],pont:p,ponta:true,dedos:p-4})}};};
+/** mão livre pousada na barriga, para quem está deitado de costas no banco reto (lado direito) */
+export const naBarriga=(y=.70,z=-.20)=>({p:[-.05,y,z],g:[0,0,-1],dir:[1,.05,.15],cot:[-1,-.25,.35],solta:.14});
+/** o joelho de quem tem o quadril em h e o tornozelo em a, os dois [y, z] */
+export const ondeJoelho=(h,a,lc=.433,lp=.440)=>{const dy=a[0]-h[0],dz=a[1]-h[1],D=Math.min(Math.hypot(dy,dz),lc+lp-.001),k=(lc*lc+D*D-lp*lp)/(2*lc*D),A=Math.atan2(dy,dz)+Math.acos(Math.max(-1,Math.min(1,k)));return[h[0]+lc*Math.sin(A),h[1]+lc*Math.cos(A)];};
