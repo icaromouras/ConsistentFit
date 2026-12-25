@@ -38,7 +38,7 @@ type TemaId = "papel" | "carbono" | "nevoa" | "fita";
 
 type Cat =
   | "peito" | "costas" | "ombro" | "biceps" | "triceps" | "inferiores"
-  | "core" | "aerobico" | "mobilidade" | "combinado";
+  | "core" | "aerobico" | "equilibrio" | "mobilidade" | "combinado";
 
 /** Áreas do catálogo: categorias menos as que não descrevem um exercício. */
 type AreaEx = Exclude<Cat, "aerobico" | "combinado">;
@@ -79,6 +79,7 @@ interface Dados {
   cores: Partial<Record<Tipo, string>>;  // sobrescreve a cor padrão do tema
   biblioteca?: string[];           // ids dos exercícios do app já entregues (§7.2)
   unificado?: boolean;             // os repetidos do catálogo já foram juntados (§7.2)
+  prontos?: string[];              // ids dos treinos do app já entregues (§7.4)
 }
 ```
 
@@ -390,7 +391,9 @@ Cabeçalho com título (data ou nome do treino), contexto, `Editar`/`Ver` e
     o `ok` apaga a anotação que estava ali; sem ele, em branco não muda nada.
   - **Terminou, marcou o dia.** Ao marcar o último exercício, o dia ganha sozinho os
     tipos do treino (força, core, aeróbico): os dos cabeçalhos de área; sem eles, os
-    das áreas dos exercícios no catálogo; por fim, o da categoria do treino guardado.
+    das áreas dos exercícios no catálogo, menos os que estão sob o título
+    `AQUECIMENTO`; por fim, o da categoria do treino guardado. Equilíbrio e
+    mobilidade não marcam tipo nenhum.
     O cabeçalho confirma: `Treino concluído. Força marcado no calendário`. Desmarcar
     um exercício em seguida desfaz só o que foi marcado assim, nunca o que já estava.
   - **Tela acesa** (Wake Lock) enquanto o treino está aberto e não terminou. O sistema
@@ -449,11 +452,12 @@ Um seletor no topo alterna entre **Treinos** e **Exercícios**.
 Treinos completos salvos, agrupados por:
 - **Força** — com subcategorias Peito, Costas, Ombro, Bíceps, Tríceps, Membros
   inferiores;
-- **Core**, **Aeróbico**, **Mobilidade** — cada um com uma categoria só;
+- **Core**, **Aeróbico**, **Equilíbrio e agilidade**, **Mobilidade** — cada um com
+  uma categoria só;
 - **Combinado** — treinos que juntam mais de um grupo muscular.
 
-Cada grupo tem um quadrado colorido: a cor do tipo correspondente; **Mobilidade
-usa um tom neutro**, porque não é força/core/aeróbico. **Combinado usa as três
+Cada grupo tem um quadrado colorido: a cor do tipo correspondente; **Equilíbrio e
+agilidade e Mobilidade usam um tom neutro**, porque não são força/core/aeróbico. **Combinado usa as três
 cores** — o mesmo corte diagonal das células de calendário com três tipos. Na
 listra vertical de 4px à esquerda dos itens, empilhe as três cores de cima para
 baixo: o corte diagonal some numa faixa tão estreita.
@@ -481,7 +485,7 @@ explica para que serve.
 
 ### Sub-aba Exercícios (catálogo)
 Nesta ordem: **Membros inferiores, Core, Peito, Ombro, Bíceps, Tríceps, Costas,
-Mobilidade**. Cada área mostra a contagem e um botão `+ Novo`.
+Equilíbrio e agilidade, Mobilidade**. Cada área mostra a contagem e um botão `+ Novo`.
 
 **Subgrupos pelo nome.** Um nome que começa com `[Algo]` — `[Superior] Supino
 inclinado` — declara o subgrupo muscular daquele exercício. Dentro da área, os
@@ -613,8 +617,8 @@ Na importação, só aceite `data:image/(jpeg|png|webp);base64,…` — o valor 
 `<img src>`; `svg` fica de fora de propósito.
 
 ### 7.2 Exercícios que vêm com o app
-São 209, em todas as áreas: polia, polia dupla, smith, halteres, barra, máquinas,
-peso do corpo e mobilidade. Cada um tem id fixo, área, subgrupo, nome, **outros
+São 244, em todas as áreas: polia, polia dupla, smith, halteres, barra, máquinas,
+TRX, BOSU, peso do corpo, equilíbrio e mobilidade. Cada um tem id fixo, área, subgrupo, nome, **outros
 nomes** pelos quais é conhecido, o texto de como executar (a primeira frase diz a
 posição ou o ajuste: altura da polia, ângulo do banco) e duas imagens, início e fim,
 em `public/exercicios`. As imagens saem de uma cena 3D própria (`estudio/`), sempre com
@@ -693,6 +697,22 @@ Na ficha (§6) e no cartão do catálogo, embaixo do peso:
 - Com uma anotação só, diga que o gráfico aparece quando houver peso em outro dia.
 
 Quem já usava o app começa com uma anotação por exercício: antes só a última era guardada.
+
+### 7.4 Treinos que vêm com o app
+Quatro treinos de preparação para o ski, em **Combinado**: força e controle, potência e
+equilíbrio, um extra no BOSU e um aquecimento para a montanha (`src/treinos-prontos.ts`).
+Trazem séries, descanso e cadência em cada linha e, no fim, uma progressão por semana,
+sem datas.
+
+- **Entrega** como a dos exercícios (§7.2): ao abrir, ao importar e depois de "apagar
+  tudo", uma vez só por treino. `prontos` guarda os ids já entregues: o que a pessoa
+  excluir não volta, e o que ela mudar não é refeito.
+- **No código, cada exercício é o id da biblioteca.** Na entrega, o id vira o nome que ele
+  tem no catálogo **daquela pessoa**: se ela o chama de outro jeito ou o pôs em outro
+  subgrupo, é assim que ele entra, e a ficha, o peso e as fotos já saem ligados.
+- **Sob `AQUECIMENTO`, o nome vai sem o subgrupo**: não precisa de subtítulo, e um
+  exercício que se repete na parte principal é marcado como feito em separado.
+- `BOSU (OPCIONAL)` e `SEMANA A SEMANA` são títulos comuns, não áreas.
 
 ## 8. Aba Ano
 
@@ -807,7 +827,7 @@ Estas medidas valem para **toda** tela, nos quatro temas, a 390 e a 320px:
   entrar e o que será substituído, e só então aplica. Grave os dados novos antes
   de apagar as fotos antigas: se não couberem, nada muda.
 - **Apagar tudo** — com confirmação. **Preserva tema e cores**: aparência não é
-  dado de treino.
+  dado de treino. Ficam os exercícios e os treinos que vêm com o app.
 - Dica de que, no celular, o arquivo vai para os downloads ou para a folha de
   compartilhamento.
 - No fim, `Versão de 22/12/2026, 10:47`: a data em que o app foi compilado, para
@@ -830,6 +850,7 @@ Estas medidas valem para **toda** tela, nos quatro temas, a 390 e a 320px:
 - Exercício sem nome e sem mais nada é descartado; treino salvo sem nome recebe um
   genérico.
 - `id` ausente ou repetido é regerado — ids duplicados quebrariam a renderização.
+- Em `biblioteca` e `prontos`, só ficam os ids que o app conhece.
 - Um agendamento semanal/quinzenal que chegar **sem dias da semana** recebe o
   dia da data de início, senão nunca apareceria no calendário.
 - `metaAno` só é aceito se for número finito positivo.
