@@ -739,13 +739,13 @@ export const ITENS: ItemBiblioteca[] = [
   {
     id: "agachamento-smith", area: "inferiores", sub: "Quadríceps", prop: 0.72,
     nome: "Agachamento no Smith",
-    outros: ["agachamento smith machine", "agachamento na barra guiada", "agachamento guiado"],
+    outros: ["agachamento smith machine", "agachamento na barra guiada", "agachamento guiado", "agachamento no smith com descida lenta", "agachamento excêntrico no smith"],
     obs: "Barra no trapézio, pés na largura dos ombros e um passo curto à frente da barra. Joelhos na linha dos pés. Desça até a coxa ficar paralela ao chão. Suba empurrando com o pé inteiro.",
   },
   {
     id: "agachamento-goblet", area: "inferiores", sub: "Quadríceps", prop: 0.72,
     nome: "Agachamento goblet com halter",
-    outros: ["agachamento goblet", "goblet squat"],
+    outros: ["agachamento goblet", "goblet squat", "goblet squat com kettlebell", "agachamento goblet com kettlebell"],
     obs: "Segure o halter na vertical, junto ao peito. Pés um pouco mais abertos que os ombros. Desça com o tronco ereto e os cotovelos por dentro dos joelhos. Suba empurrando com o pé inteiro.",
   },
   {
@@ -795,6 +795,48 @@ export const ITENS: ItemBiblioteca[] = [
     nome: "Levantamento terra entre duas polias baixas",
     outros: ["levantamento terra na polia", "levantamento terra na polia dupla", "levantamento terra na polia baixa", "terra na polia", "terra na polia dupla"],
     obs: "Em pé no meio das torres, com as polias embaixo e um puxador em cada mão. Desça dobrando quadril e joelhos, com as costas retas e os braços esticados ao lado das pernas. Suba empurrando o chão até ficar em pé.",
+  },
+  {
+    id: "descida-lateral-step", area: "inferiores", sub: "Quadríceps", prop: 0.72,
+    nome: "Descida lateral do step",
+    outros: ["lateral step down", "step down lateral", "step down", "descida lateral no step", "descida lateral do degrau", "descida lateral do banco"],
+    obs: "Em pé de lado num step baixo, com um pé inteiro em cima e o outro no ar. Desça em três segundos, dobrando o joelho de cima e levando o quadril para trás, até encostar de leve o calcanhar no chão. Suba com a perna de cima. Quadril nivelado e joelho na linha do pé. Faça os dois lados.",
+  },
+  {
+    id: "subida-lateral-step", area: "inferiores", sub: "Quadríceps", prop: 0.72,
+    nome: "Subida lateral no step",
+    outros: ["step up lateral", "lateral step up", "subida lateral no banco", "subida lateral no caixote", "subida lateral no degrau", "step up lateral com descida lenta"],
+    obs: "De lado para o step, com o pé inteiro apoiado em cima dele. Suba empurrando com a perna de cima, sem dar impulso com a de baixo. Fique em pé e desça devagar, em três segundos. Joelho na linha do pé. Faça os dois lados.",
+  },
+  {
+    id: "agachamento-parede", area: "inferiores", sub: "Quadríceps", prop: 0.72,
+    nome: "Agachamento isométrico na parede",
+    outros: ["wall sit", "cadeirinha", "cadeirinha na parede", "cadeirinha isométrica", "agachamento na parede", "isometria na parede"],
+    obs: "Costas na parede e pés à frente, na largura do quadril. Escorregue até quase ficar sentado, com os joelhos dobrados entre 60° e 80° e os pés inteiros no chão. Segure, respirando normalmente, sem apoiar as mãos nas coxas. Para dificultar, segure um halter junto ao peito.",
+  },
+  {
+    id: "agachamento-isometrico", area: "inferiores", sub: "Quadríceps", prop: 0.72,
+    nome: "Agachamento isométrico",
+    outros: ["semiagachamento isométrico", "agachamento isométrico com halter", "agachamento isométrico livre", "agachamento isométrico livre com halter", "isometria de agachamento", "isometria no agachamento"],
+    obs: "Halter junto ao peito e pés na largura dos ombros. Desça até a metade do agachamento, com as costas retas e os joelhos na linha dos pés. Segure a posição, respirando normalmente. Sem halter, estique os braços à frente.",
+  },
+  {
+    id: "agachamento-unilateral-trx", area: "inferiores", sub: "Quadríceps", prop: 0.856,
+    nome: "Agachamento unilateral no TRX",
+    outros: ["agachamento unilateral assistido no trx", "trx single leg squat", "agachamento com uma perna no trx"],
+    obs: "De frente para o TRX, segure as alças e tire um pé do chão. Desça devagar na outra perna, levando o quadril para trás e a perna livre à frente. Suba empurrando com o pé inteiro. Os braços só ajudam no equilíbrio. Faça os dois lados.",
+  },
+  {
+    id: "levantar-banco-unilateral", area: "inferiores", sub: "Quadríceps", prop: 1.077,
+    nome: "Levantar do banco com uma perna",
+    outros: ["sentar e levantar unilateral", "sentar e levantar unilateral do banco", "sentar e levantar do banco com uma perna", "agachamento unilateral no banco", "single leg sit to stand"],
+    obs: "Sentado na ponta do banco, com um pé no chão e a outra perna esticada à frente. Incline o tronco e levante só com a perna de apoio. Sente de novo devagar, em três segundos, sem se soltar no banco. Faça os dois lados.",
+  },
+  {
+    id: "agachamento-sem-carga", area: "inferiores", sub: "Quadríceps", prop: 0.72,
+    nome: "Agachamento sem carga",
+    outros: ["agachamento com o peso do corpo", "agachamento livre sem carga", "agachamento sem peso", "air squat"],
+    obs: "Pés na largura dos ombros, com as pontas um pouco para fora. Desça levando o quadril para trás e os braços à frente, com as costas retas e os joelhos na linha dos pés. Suba empurrando com o pé inteiro.",
   },
   {
     id: "afundo-smith", area: "inferiores", sub: "Glúteo", prop: 0.72,
@@ -871,7 +913,7 @@ export const ITENS: ItemBiblioteca[] = [
   {
     id: "afundo-reverso-halteres", area: "inferiores", sub: "Glúteo", prop: 0.72,
     nome: "Afundo reverso com halteres",
-    outros: ["afundo reverso", "afundo para trás", "afundo para trás com halteres", "avanço para trás com halteres", "recuo com halteres", "passada para trás com halteres"],
+    outros: ["afundo reverso", "afundo para trás", "afundo para trás com halteres", "avanço para trás com halteres", "recuo com halteres", "passada para trás com halteres", "avanço reverso", "avanço reverso com halteres"],
     obs: "Em pé, com um halter em cada mão. Dê um passo para trás e desça até o joelho de trás quase tocar o chão. O pé da frente fica inteiro no chão, sem sair do lugar. Empurre com ele e volte a ficar em pé. Faça os dois lados.",
   },
   {
@@ -879,6 +921,12 @@ export const ITENS: ItemBiblioteca[] = [
     nome: "Agachamento sumô com halter suspenso",
     outros: ["agachamento sumô com halter", "sumô com halter", "agachamento plié", "agachamento plié com halter"],
     obs: "Pés bem afastados e pontas viradas para fora. Segure um halter na vertical, com as duas mãos e os braços esticados entre as pernas. Desça com o tronco ereto e os joelhos na linha dos pés. Suba empurrando o chão.",
+  },
+  {
+    id: "afundo-sem-carga", area: "inferiores", sub: "Glúteo", prop: 0.72,
+    nome: "Afundo alternado sem carga",
+    outros: ["avanço alternado", "avanço alternado sem carga", "avanço sem carga", "afundo alternado", "afundo sem carga"],
+    obs: "Mãos na cintura. Dê um passo à frente e desça até o joelho de trás quase tocar o chão, com o tronco ereto. Empurre com o pé da frente, volte à posição inicial e troque de perna.",
   },
   {
     id: "stiff-smith", area: "inferiores", sub: "Posterior de coxa", prop: 0.72,
@@ -919,14 +967,62 @@ export const ITENS: ItemBiblioteca[] = [
   {
     id: "leg-curl-bola", area: "inferiores", sub: "Posterior de coxa", prop: 1.698,
     nome: "Leg curl na bola",
-    outros: ["flexão de joelhos na bola", "flexora na bola", "flexão de joelhos com a bola", "leg curl com bola suiça", "leg curl na bola suiça"],
+    outros: ["flexão de joelhos na bola", "flexora na bola", "flexão de joelhos com a bola", "leg curl com bola suiça", "leg curl na bola suiça", "flexão de joelhos na bola suíça", "flexora na bola suíça", "swiss ball hamstring curl"],
     obs: "Deitado de costas, calcanhares sobre a bola e quadril fora do chão. Puxe a bola em direção ao glúteo, dobrando os joelhos. Estique as pernas de volta devagar, sem deixar o quadril cair.",
+  },
+  {
+    id: "stiff-unilateral", area: "inferiores", sub: "Posterior de coxa", prop: 0.98,
+    nome: "Stiff unilateral com halter",
+    outros: ["stiff unilateral", "terra romeno unilateral", "terra romeno unilateral contralateral", "levantamento terra unilateral", "single leg rdl", "single leg romanian deadlift"],
+    obs: "Em pé numa perna, com o halter na mão do lado contrário. Incline o tronco e leve a outra perna para trás, em linha com as costas. Quadril virado para o chão e joelho de apoio pouco dobrado. Suba empurrando o quadril para a frente. Faça os dois lados.",
+  },
+  {
+    id: "stiff-apoio-tras", area: "inferiores", sub: "Posterior de coxa", prop: 0.72,
+    nome: "Stiff com apoio do pé de trás",
+    outros: ["terra com apoio parcial do pé traseiro", "terra romeno com apoio parcial do pé traseiro", "terra romeno com apoio do pé de trás", "b stance rdl", "kickstand rdl"],
+    obs: "Um pé à frente, inteiro no chão, e o outro atrás, só com a ponta apoiada para dar equilíbrio. Leve o quadril para trás e desça os halteres rente à perna da frente, com as costas retas. Suba empurrando com o pé da frente. Faça os dois lados.",
+  },
+  {
+    id: "flexora-trx", area: "inferiores", sub: "Posterior de coxa", prop: 1.601,
+    nome: "Flexão de joelhos no TRX",
+    outros: ["flexora no trx", "flexora suspensa no trx", "leg curl no trx", "trx hamstring curl"],
+    obs: "Deitado de costas, com os calcanhares nas alças do TRX, perto do chão. Suba o quadril e puxe os calcanhares em direção ao glúteo, dobrando os joelhos. Estique as pernas devagar, sem deixar o quadril cair.",
   },
   {
     id: "aducao-polia", area: "inferiores", sub: "Adutor", prop: 0.829,
     nome: "Adução na polia",
     outros: ["adução no cabo", "adução de quadril na polia", "adução em pé na polia", "adutora na polia", "adução com caneleira na polia", "adução na polia baixa", "adução com pé no cabo"],
     obs: "Polia embaixo e tornozeleira no pé mais perto da torre. Comece com a perna aberta para o lado dela. Traga a perna até cruzar na frente da outra, sem girar o quadril. Volte devagar. Faça os dois lados.",
+  },
+  {
+    id: "avanco-lateral-halter", area: "inferiores", sub: "Adutor", prop: 0.72,
+    nome: "Avanço lateral com halter",
+    outros: ["afundo lateral com halter", "passada lateral com halter", "dumbbell lateral lunge"],
+    obs: "Halter junto ao peito, com as duas mãos. Dê um passo largo para o lado e desça nessa perna, levando o quadril para trás. A outra perna fica esticada, com o pé inteiro no chão. Empurre o chão e volte. Faça os dois lados.",
+  },
+  {
+    id: "avanco-lateral-sem-carga", area: "inferiores", sub: "Adutor", prop: 0.989,
+    nome: "Avanço lateral alternado sem carga",
+    outros: ["avanço lateral", "avanço lateral curto", "avanço lateral alternado", "avanço lateral sem carga", "afundo lateral", "side lunge", "lateral lunge"],
+    obs: "Mãos à frente do peito. Dê um passo para o lado e desça um pouco nessa perna, com o quadril para trás e a outra perna esticada. Empurre o chão, volte ao centro e vá para o outro lado. Os dois pés ficam apontados para a frente.",
+  },
+  {
+    id: "agachamento-lateral", area: "inferiores", sub: "Adutor", prop: 0.72,
+    nome: "Agachamento lateral com base fixa",
+    outros: ["agachamento lateral"],
+    obs: "Pés bem afastados, que não saem do lugar. Desça para um lado, levando o quadril para trás, com a outra perna esticada e os dois pés inteiros no chão. Suba empurrando com a perna dobrada. Faça os dois lados.",
+  },
+  {
+    id: "prancha-copenhagen", area: "inferiores", sub: "Adutor", prop: 1.8,
+    nome: "Prancha Copenhagen curta",
+    outros: ["copenhagen", "copenhagen curta", "prancha copenhagen", "copenhagen plank", "short lever copenhagen plank", "prancha de adutores"],
+    obs: "De lado, com o antebraço no chão e o joelho da perna de cima apoiado no banco. Suba o quadril até alinhar o corpo, com a perna de baixo no ar. Segure, sem girar o tronco. Comece com pouco tempo. Faça os dois lados.",
+  },
+  {
+    id: "aducao-deitado", area: "inferiores", sub: "Adutor", prop: 1.899,
+    nome: "Adução de quadril deitado de lado",
+    outros: ["adução deitado de lado", "adução de quadril no solo", "side lying hip adduction"],
+    obs: "Deitado de lado, com a perna de baixo esticada e o pé da perna de cima no chão, à frente dela. Suba a perna de baixo, sem girar o quadril. Segure um segundo e desça devagar. Faça os dois lados.",
   },
   {
     id: "panturrilha-smith", area: "inferiores", sub: "Panturrilha", prop: 0.72,
@@ -943,8 +1039,26 @@ export const ITENS: ItemBiblioteca[] = [
   {
     id: "panturrilha-sentado-halter", area: "inferiores", sub: "Panturrilha", prop: 0.882,
     nome: "Panturrilha unilateral sentado com halter",
-    outros: ["panturrilha sentado", "panturrilha sentado com halter", "gêmeos sentado", "gêmeos sentado com halter"],
+    outros: ["panturrilha sentado unilateral", "panturrilha unilateral sentado", "gêmeos sentado unilateral", "gêmeos sentado unilateral com halter"],
     obs: "Sentado, com a ponta de um pé num apoio baixo e firme e o joelho dobrado. Halter apoiado na coxa, perto do joelho, seguro com a mão. Suba o calcanhar o máximo que der, segure um segundo e desça devagar. Faça os dois lados.",
+  },
+  {
+    id: "panturrilha-sentado-halteres", area: "inferiores", sub: "Panturrilha", prop: 0.847,
+    nome: "Panturrilha sentado com halteres",
+    outros: ["panturrilha sentado", "panturrilha sentado com halter", "gêmeos sentado", "gêmeos sentado com halter", "elevação de panturrilha sentado", "elevação de panturrilha sentado com halteres", "seated calf raise", "sóleo sentado"],
+    obs: "Sentado, com a ponta dos pés num apoio baixo e firme e os joelhos a 90°. Um halter em cada coxa, perto do joelho, seguro com a mão. Suba os calcanhares o máximo que der, segure um segundo e desça devagar.",
+  },
+  {
+    id: "panturrilha-joelho-flexionado", area: "inferiores", sub: "Panturrilha", prop: 0.72,
+    nome: "Panturrilha unilateral com joelho semiflexionado",
+    outros: ["panturrilha com joelho flexionado", "panturrilha com joelho semiflexionado", "panturrilha unilateral com joelho flexionado", "bent knee calf raise"],
+    obs: "Em pé numa perna, segurando em um apoio, com o joelho um pouco dobrado. Suba o calcanhar o máximo que der, sem esticar o joelho. Segure um segundo e desça devagar. Faça os dois lados.",
+  },
+  {
+    id: "panturrilha-sem-carga", area: "inferiores", sub: "Panturrilha", prop: 0.72,
+    nome: "Panturrilha em pé sem carga",
+    outros: ["panturrilha em pé", "elevação de panturrilha", "elevação rápida de panturrilha", "elevações rápidas de panturrilha", "elevação de panturrilha sem carga", "gêmeos em pé"],
+    obs: "Em pé, com os pés na largura do quadril e os joelhos quase esticados. Suba os calcanhares o máximo que der e desça. No aquecimento, faça elevações pequenas e rápidas.",
   },
   {
     id: "abdominal-corda-polia", area: "core", sub: "RETO ABDOMINAL E TRANSVERSO", prop: 0.726,
@@ -1033,7 +1147,7 @@ export const ITENS: ItemBiblioteca[] = [
   {
     id: "pallof-press", area: "core", sub: "OBLÍQUOS E QUADRADO LOMBAR", prop: 0.779,
     nome: "Pallof press",
-    outros: ["Pallof press na polia", "pallof", "prensa pallof", "anti rotação na polia", "prensa pallof na polia"],
+    outros: ["Pallof press na polia", "pallof", "prensa pallof", "anti rotação na polia", "prensa pallof na polia", "pallof press em posição de ski"],
     obs: "Polia na altura do peito, de lado para a torre. Mãos juntas no peito e joelhos levemente dobrados. Estique os braços para a frente sem deixar o cabo girar o tronco. Segure dois segundos e volte. Faça os dois lados.",
   },
   {
@@ -1089,6 +1203,12 @@ export const ITENS: ItemBiblioteca[] = [
     nome: "Abdominal bicicleta",
     outros: ["bicicleta", "abdominal bicicleta no solo", "abdominal bicicleta alternado", "bicycle crunch"],
     obs: "Deitado, mãos atrás da cabeça e ombros fora do chão. Gire o tronco, levando um ombro em direção ao joelho do lado oposto, enquanto a outra perna estica. Troque de lado devagar, como se pedalasse, sem puxar o pescoço.",
+  },
+  {
+    id: "pallof-deslocamento", area: "core", sub: "OBLÍQUOS E QUADRADO LOMBAR", prop: 0.829,
+    nome: "Pallof press com deslocamento lateral",
+    outros: ["pallof com deslocamento lateral", "pallof press andando", "caminhada lateral com pallof"],
+    obs: "Polia na altura do peito, de lado para a torre e com os joelhos dobrados. Estique os braços à frente e mantenha assim. Dê passos curtos para longe da torre e volte, sem deixar o cabo girar o tronco. Faça os dois lados.",
   },
   {
     id: "bird-dog", area: "core", sub: "ERETORES E MULTÍFIDOS", prop: 1.899,
@@ -1275,5 +1395,95 @@ export const ITENS: ItemBiblioteca[] = [
     nome: "Scapular pull-up",
     outros: ["barra escapular", "barra fixa escapular", "depressão escapular na barra", "retração escapular na barra"],
     obs: "Pendurado na barra, com os braços esticados e os ombros soltos. Sem dobrar os cotovelos, puxe os ombros para baixo, longe das orelhas: o corpo sobe um pouco. Segure um segundo e solte devagar.",
+  },
+  {
+    id: "mobilizacao-tornozelo", area: "mobilidade", sub: "Tornozelo", prop: 0.72,
+    nome: "Mobilização de tornozelo na parede",
+    outros: ["mobilização de tornozelo", "mobilidade de tornozelo", "mobilidade de tornozelo na parede", "dorsiflexão na parede", "joelho na parede", "knee to wall"],
+    obs: "Um pé à frente, a um palmo da parede, e as mãos apoiadas nela. Leve o joelho em direção à parede, na linha do pé, sem tirar o calcanhar do chão. Volte devagar. Faça os dois lados.",
+  },
+  {
+    id: "flexao-tornozelo-bota", area: "mobilidade", sub: "Tornozelo", prop: 0.72,
+    nome: "Flexão de tornozelo na bota de ski",
+    outros: ["flexão de tornozelo dentro da bota", "flexão de tornozelo na bota", "flexão na bota de ski"],
+    obs: "Em pé, com as botas fechadas. Leve os joelhos à frente, apertando as canelas contra a frente da bota, com os calcanhares no fundo dela. Volte devagar. É a posição em que se esquia.",
+  },
+  {
+    id: "equilibrio-uma-perna", area: "equilibrio", sub: "Equilíbrio", prop: 0.72,
+    nome: "Equilíbrio em uma perna",
+    outros: ["equilíbrio unilateral", "equilíbrio unilateral com apoio próximo", "apoio unilateral", "equilíbrio em um pé só", "single leg stance"],
+    obs: "Em pé, perto de uma parede ou de um apoio. Tire um pé do chão e segure, com o joelho de apoio um pouco dobrado e o quadril nivelado. Se ficar fácil, vire a cabeça devagar ou feche os olhos. Faça os dois lados.",
+  },
+  {
+    id: "equilibrio-bosu", area: "equilibrio", sub: "Equilíbrio", prop: 0.72,
+    nome: "Equilíbrio em uma perna no BOSU",
+    outros: ["equilíbrio unilateral no bosu", "equilíbrio no bosu"],
+    obs: "BOSU com a parte redonda para cima, perto de um apoio. Ponha um pé no centro, suba e tire o outro do chão. Segure, com o joelho um pouco dobrado e os braços abertos. Faça os dois lados.",
+  },
+  {
+    id: "semiagachamento-bosu", area: "equilibrio", sub: "Equilíbrio", prop: 0.72,
+    nome: "Semiagachamento no BOSU",
+    outros: ["agachamento no bosu", "semiagachamento bilateral no bosu", "agachamento isométrico no bosu"],
+    obs: "Os dois pés no BOSU, com a parte redonda para cima. Desça até a metade do agachamento, com os braços à frente e os joelhos na linha dos pés. Segure, sem carga. Suba devagar.",
+  },
+  {
+    id: "transferencia-bosu", area: "equilibrio", sub: "Equilíbrio", prop: 0.838,
+    nome: "Transferência de peso no BOSU",
+    outros: ["transferência lateral no bosu", "transferência suave de peso no bosu"],
+    obs: "Os dois pés no BOSU e os joelhos um pouco dobrados. Passe o peso devagar de uma perna para a outra, sem tirar os pés do lugar. Braços abertos e tronco firme.",
+  },
+  {
+    id: "saltos-laterais-pausa", area: "equilibrio", sub: "Agilidade", prop: 1.056,
+    nome: "Saltos laterais com estabilização",
+    outros: ["skater bounds", "skater bounds with stick", "salto do patinador", "saltos laterais", "salto lateral"],
+    obs: "Em pé numa perna, com o joelho dobrado. Salte para o lado e caia na outra, sem fazer barulho, com o joelho na linha do pé. Fique parado dois segundos antes de saltar de volta. Comece com saltos curtos.",
+  },
+  {
+    id: "saltos-linha", area: "equilibrio", sub: "Agilidade", prop: 0.72,
+    nome: "Saltos laterais sobre a linha",
+    outros: ["saltos laterais rápidos sobre uma linha", "saltos laterais sobre uma linha", "saltos na linha", "lateral line hops", "line hops"],
+    obs: "Pés próximos e paralelos, ao lado de uma linha no chão. Salte de um lado para o outro da linha, baixo e rápido, na ponta dos pés e com os joelhos dobrados. Piso firme, de preferência de borracha. Pare quando perder o ritmo.",
+  },
+  {
+    id: "passada-lateral-pausa", area: "equilibrio", sub: "Agilidade", prop: 0.779,
+    nome: "Passada lateral com estabilização",
+    outros: ["passada lateral com estabilização sem salto", "passo lateral com estabilização"],
+    obs: "Dê um passo largo para o lado, sem saltar, e fique numa perna só, com o joelho na linha do pé. Segure dois segundos, com o quadril nivelado. Volte para o outro lado. É a versão sem salto dos saltos laterais.",
+  },
+  {
+    id: "deslocamento-lateral", area: "equilibrio", sub: "Agilidade", prop: 0.983,
+    nome: "Deslocamento lateral",
+    outros: ["deslocamentos laterais", "deslocamento lateral rápido", "deslocamento lateral rápido sem salto", "lateral shuffle"],
+    obs: "Joelhos dobrados e tronco um pouco inclinado. Ande de lado com passos curtos e rápidos, sem cruzar nem juntar os pés. Fique baixo o tempo todo. Vá e volte.",
+  },
+  {
+    id: "subidas-rapidas-step", area: "equilibrio", sub: "Agilidade", prop: 0.72,
+    nome: "Subidas alternadas rápidas no step",
+    outros: ["subidas alternadas rápidas no step baixo", "subidas rápidas no step"],
+    obs: "Step baixo à sua frente. Suba um pé, depois o outro, e desça na mesma ordem, em ritmo rápido e constante. Pé inteiro no step. Troque a perna que começa.",
+  },
+  {
+    id: "marcha-acelerada", area: "equilibrio", sub: "Agilidade", prop: 0.72,
+    nome: "Marcha acelerada",
+    outros: ["caminhada acelerada", "caminhada rápida", "marcha no lugar", "marcha estacionária"],
+    obs: "Caminhe rápido ou marche no lugar, subindo bem os joelhos e mexendo os braços. Tronco reto. Serve para esquentar o corpo antes do treino.",
+  },
+  {
+    id: "transferencia-ski", area: "equilibrio", sub: "Posição de ski", prop: 0.726,
+    nome: "Transferência de peso em posição de ski",
+    outros: ["transferência lateral de peso", "transferência lateral de peso em posição de ski", "ski weight shifts"],
+    obs: "Pés um pouco mais afastados que o quadril, joelhos dobrados e mãos à frente. Passe o peso de uma perna para a outra, sem subir o corpo nem tirar os pés do chão. Joelhos na linha dos pés.",
+  },
+  {
+    id: "transferencia-trx", area: "equilibrio", sub: "Posição de ski", prop: 0.72,
+    nome: "Transferência de peso com TRX",
+    outros: ["transferência lateral com auxílio do trx", "transferência de peso no trx"],
+    obs: "Segure as alças do TRX, com os pés afastados e os joelhos dobrados. Passe o peso devagar de uma perna para a outra, sem subir o corpo. Os braços só ajudam no equilíbrio.",
+  },
+  {
+    id: "corda-naval-ski", area: "equilibrio", sub: "Posição de ski", prop: 1.139,
+    nome: "Corda naval em posição de ski",
+    outros: ["corda naval", "corda naval alternada", "battle rope", "battle ropes", "ondas com corda naval", "ondas alternadas com corda naval"],
+    obs: "Uma ponta da corda em cada mão, pés afastados e joelhos dobrados. Faça ondas alternadas, subindo um braço enquanto o outro desce, sem levantar o quadril. Abdômen firme e respiração solta.",
   },
 ];

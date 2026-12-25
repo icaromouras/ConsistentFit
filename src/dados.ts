@@ -1,8 +1,9 @@
 import type { Agendamento, Anotacao, AreaEx, Cat, Cores, Dados, DiaInfo, Exercicio, Repet, TemaId, Tipo, TreinoSalvo } from "./types";
-import { comBiblioteca, itemDaBiblioteca } from "./biblioteca.ts";
+import { itemDaBiblioteca } from "./biblioteca.ts";
 import { comAnotacoes } from "./carga.ts";
 import { EH_FOTO, LIMITE_FOTO_CHARS, MAX_FOTOS } from "./fotos.ts";
 import { chaveNome, indiceDoCatalogo, partirSubgrupoEmEdicao, semNome, trocarNosTreinos } from "./treino-texto.ts";
+import { PRONTOS, comTudoDoApp } from "./treinos-prontos.ts";
 
 export const KEY = "consistentfit-v1";
 const KEY_ANTIGA = "treinos-v1";
@@ -59,6 +60,7 @@ function interpretar(raw: string): Dados {
   if (!Array.isArray(d.agendamentos)) d.agendamentos = [];
   if (!Array.isArray(d.salvos)) d.salvos = [];
   if (!Array.isArray(d.biblioteca)) d.biblioteca = undefined;
+  if (!Array.isArray(d.prontos)) d.prontos = undefined;
   // o app pode ter fechado no meio de um cadastro: o cartão em branco sai, o que tem conteúdo ganha título
   d.exercicios = (Array.isArray(d.exercicios) ? d.exercicios : [])
     .filter((e) => !exercicioVazio(e))
@@ -66,7 +68,7 @@ function interpretar(raw: string): Dados {
   return d;
 }
 
-/** O que está gravado, já com os exercícios que vêm com o app. */
+/** O que está gravado, já com os exercícios e os treinos que vêm com o app. */
 export function carregar(): Dados {
   const gravado = lerGravado();
   if (!gravado.unificado && gravado.exercicios.length) {
@@ -78,10 +80,10 @@ export function carregar(): Dados {
     }
   }
   try {
-    return comBiblioteca(gravado);
+    return comTudoDoApp(gravado);
   } catch (e) {
     // melhor abrir com tudo como estava do que não abrir
-    console.error("não deu para atualizar os exercícios do app", e);
+    console.error("não deu para atualizar o que vem com o app", e);
     return gravado;
   }
 }
@@ -232,8 +234,8 @@ const VERSAO_BACKUP = 1;
 const CHAVE_DIA = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const REPETS: Repet[] = ["nunca", "semanal", "quinzenal", "mensal"];
 const TIPOS_VALIDOS: Tipo[] = ["f", "c", "a"];
-const CATS: Cat[] = ["aerobico", "core", "biceps", "triceps", "ombro", "costas", "peito", "inferiores", "mobilidade", "combinado"];
-const AREAS_EX: AreaEx[] = ["inferiores", "core", "peito", "ombro", "biceps", "triceps", "costas", "mobilidade"];
+const CATS: Cat[] = ["aerobico", "core", "biceps", "triceps", "ombro", "costas", "peito", "inferiores", "equilibrio", "mobilidade", "combinado"];
+const AREAS_EX: AreaEx[] = ["inferiores", "core", "peito", "ombro", "biceps", "triceps", "costas", "equilibrio", "mobilidade"];
 const TEMAS_VALIDOS: TemaId[] = ["papel", "carbono", "nevoa", "fita"];
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
@@ -404,6 +406,7 @@ export function lerBackup(texto: string): ResultadoImport | null {
   const biblioteca = Array.isArray(raiz.biblioteca)
     ? raiz.biblioteca.filter((i): i is string => typeof i === "string" && !!itemDaBiblioteca(i))
     : undefined;
+  const prontos = Array.isArray(raiz.prontos) ? PRONTOS.map((t) => t.id).filter((i) => (raiz.prontos as unknown[]).includes(i)) : undefined;
 
   const cores: Cores = {};
   if (ehObj(raiz.cores)) {
@@ -424,6 +427,7 @@ export function lerBackup(texto: string): ResultadoImport | null {
       tema: TEMAS_VALIDOS.includes(raiz.tema as TemaId) ? (raiz.tema as TemaId) : "papel",
       cores,
       biblioteca,
+      prontos,
       unificado: raiz.unificado === true || undefined,
     },
     resumo: {

@@ -6,7 +6,6 @@ import {
   KEY, VAZIO, baixarArquivo, carregar, dadosIlegiveis, esquecerCopiaDeAntes, esquecerIlegiveis,
   parseIso, renomearExercicio, salvar, treinou,
 } from "./dados";
-import { comBiblioteca } from "./biblioteca";
 import { anotarCarga, apagarCarga } from "./carga";
 import { AcoesCtx, type Acoes } from "./acoes-ctx";
 import { MAX_FOTOS } from "./fotos";
@@ -15,6 +14,7 @@ import {
   limparFotos, mensagemDeFalha, novoIdFoto,
 } from "./fotos-db";
 import { esquecerRascunhos, rolagemSuave, useHoje } from "./ganchos";
+import { comTudoDoApp } from "./treinos-prontos";
 import { useVersaoNova } from "./versao";
 import BarraAbas, { type Aba } from "./BarraAbas";
 import Mes from "./abas/Mes";
@@ -391,7 +391,7 @@ export default function App() {
             dados={dados}
             importar={async (d) => {
               // as fotos do arquivo vão para o depósito antes de os dados trocarem
-              const { dados: novo, perdidas } = await internalizarFotos(comBiblioteca(d));
+              const { dados: novo, perdidas } = await internalizarFotos(comTudoDoApp(d));
               const antigas = fotosDe(dadosRef.current);
               salvar(novo); // se não couber, falha aqui, com os dados de antes ainda no lugar
               setSel(null);
@@ -410,7 +410,7 @@ export default function App() {
               esquecerCopiaDeAntes();
               setIlegivel(false);
               // preferências de aparência não são dados de treino: sobrevivem ao "apagar tudo"
-              mudar((d) => comBiblioteca({ ...VAZIO, tema: d.tema, cores: d.cores }));
+              mudar((d) => comTudoDoApp({ ...VAZIO, tema: d.tema, cores: d.cores }));
             }}
           />
         )}

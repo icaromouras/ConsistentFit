@@ -157,7 +157,7 @@ export default function Ajustes({ dados, importar, apagarTudo }: Props) {
         onClick={() => {
           if (confirm("Apagar TODOS os dados do app (dias treinados, treinos, exercícios, fotos e metas)?\n\nNão dá para desfazer.")) {
             apagarTudo();
-            setAviso({ tipo: "ok", texto: "Tudo apagado. Ficaram só os exercícios que vêm com o app." });
+            setAviso({ tipo: "ok", texto: "Tudo apagado. Ficaram só os exercícios e os treinos que vêm com o app." });
           }
         }}
         style={{ ...est.ghost, width: "100%", minHeight: 48, marginTop: 40, color: C.perigo }}

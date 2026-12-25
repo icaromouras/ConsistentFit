@@ -19,7 +19,8 @@ import {
   abrirLinha, arrumarTexto, escreverLinha, juntarTreino, removerLinha, removerSecao, temTreino, textoDaLinha, tirarTreino,
 } from "../src/montagem.ts";
 import { TEMAS, contraste, corLegivel, textoSobre, type Paleta } from "../src/temas.ts";
-import type { Agendamento, Dados, Exercicio } from "../src/types.ts";
+import { PRONTOS, comTudoDoApp } from "../src/treinos-prontos.ts";
+import type { Agendamento, Dados, Exercicio, TreinoSalvo } from "../src/types.ts";
 
 const ag = (extra: Partial<Agendamento> = {}): Agendamento => ({
   id: "a", texto: "PEITO\n- Supino", tipos: ["f"], inicio: "2026-12-01", repet: "semanal", diasSemana: [2], ...extra,
@@ -416,6 +417,21 @@ test("o tipo do treino vem dos cabeçalhos e, sem eles, do catálogo", () => {
   assert.deepEqual(tiposDoTreino("CORE\n- Supino", achar), ["c"]);
   assert.deepEqual(tiposDoTreino("- Prancha — 45s\n- Supino 3x10", achar), ["f", "c"]);
   assert.deepEqual(tiposDoTreino("- Gato\n- Outro", achar), []);
+  // aquecer com um agachamento não faz do dia um dia de força
+  assert.deepEqual(tiposDoTreino("AQUECIMENTO\n- Supino — 10", achar), []);
+  assert.deepEqual(tiposDoTreino("AQUECIMENTO:\n- Supino\n\nPARTE PRINCIPAL\n- Prancha", achar), ["c"]);
+});
+
+test("equilíbrio e agilidade é uma área como as outras, sem contar como força, core ou aeróbico", () => {
+  const nome = "[Agilidade] Deslocamento lateral";
+  const texto = inserirNoTexto("", "equilibrio", nome);
+  assert.equal(texto, `EQUILÍBRIO E AGILIDADE\n- ${nome} — `);
+  assert.deepEqual(tiposDoTexto(texto), []);
+  assert.equal(sugerirCategoria(texto), "equilibrio");
+  const d = { ...VAZIO, exercicios: [ex(nome, { area: "equilibrio" })], salvos: [{ id: "s", cat: "equilibrio", nome: "Meu", texto }] };
+  const { dados, descartados } = lerBackup(JSON.stringify({ dados: d }))!;
+  assert.equal(descartados, 0);
+  assert.deepEqual([dados.exercicios[0].area, dados.salvos[0].cat], ["equilibrio", "equilibrio"]);
 });
 
 test("junta a cópia do app com o exercício da pessoa que só agora é reconhecido", () => {
@@ -530,6 +546,63 @@ test("juntar os repetidos acontece uma vez só, e o backup lembra disso", () => 
   // depois disso, dois que ela cadastre com nomes parecidos são escolha dela
   const dois = { ...d, exercicios: [...d.exercicios, { id: "n1", area: "triceps" as const, nome: "Tríceps acima da cabeça na polia", carga: "10 kg" }] };
   assert.equal(comBiblioteca(dois), dois);
+});
+
+/* ---------- os treinos que vêm com o app ---------- */
+
+const pronto = (d: Dados, id: string) => d.salvos.find((s) => s.id === id)!;
+
+test("os treinos prontos chegam uma vez só, e o que foi excluído não volta", () => {
+  const ids = PRONTOS.map((p) => p.id);
+  const d = comTudoDoApp(VAZIO);
+  assert.deepEqual(d.salvos.map((s) => s.id), ids);
+  assert.equal(comTudoDoApp(d), d);
+  const sem = { ...d, salvos: d.salvos.slice(1) };
+  assert.equal(comTudoDoApp(sem), sem);
+  const volta = lerBackup(JSON.stringify({ dados: sem }))!.dados;
+  assert.deepEqual(comTudoDoApp(volta).salvos, sem.salvos);
+  // um backup de antes deles: entram depois dos que a pessoa já tinha
+  const meu: TreinoSalvo = { id: "m", cat: "peito", nome: "Peito 1", texto: "PEITO\n- Supino" };
+  assert.deepEqual(comTudoDoApp({ ...d, salvos: [meu], prontos: undefined }).salvos.map((s) => s.id), ["m", ...ids]);
+  // a lista do que foi entregue se perdeu, mas os treinos estão lá: não repete
+  assert.equal(comTudoDoApp({ ...d, prontos: undefined }).salvos.length, ids.length);
+});
+
+test("os treinos prontos só têm exercício do catálogo, com séries, e cada linha se marca sozinha", () => {
+  const d = comTudoDoApp(VAZIO);
+  const achar = indiceDoCatalogo(d.exercicios);
+  for (const s of d.salvos) {
+    for (const { nome, detalhe } of s.texto.split("\n").filter(ehItem).map(partesDaLinha)) {
+      assert.ok(achar(nome), `${s.nome}: ${nome}`);
+      assert.ok(detalhe, `${s.nome}: ${nome} sem séries`);
+    }
+    const nomes = nomesDoTreino(s.texto);
+    assert.ok(nomes.length > 0);
+    assert.equal(new Set(nomes).size, nomes.length, `${s.nome}: marcar um exercício marcaria outro`);
+    assert.equal(arrumarTexto(s.texto), s.texto);
+    // guardado onde o próprio app o poria: o editor não sugere mudar de lugar
+    assert.equal(sugerirCategoria(s.texto) ?? s.cat, s.cat, s.nome);
+    const junto = juntarTreino("PEITO\n- Supino", s);
+    assert.ok(temTreino(junto, s));
+    assert.equal(tirarTreino(junto, s), "PEITO\n- Supino");
+  }
+  const tipos = (id: string) => tiposDoTreino(pronto(d, id).texto, achar);
+  assert.deepEqual(["app-ski-a", "app-ski-b", "app-ski-bosu", "app-ski-montanha"].map(tipos), [["f", "c"], ["f"], [], []]);
+});
+
+test("os treinos prontos usam o nome que a pessoa deu a cada exercício", () => {
+  const meus = [
+    ex("[Coxa] Agachamento guiado", { area: "inferiores" }),
+    ex("[Posteriores] Terra romeno com halteres", { area: "inferiores", fotos: ["f-1"] }),
+  ];
+  const d = comTudoDoApp({ ...VAZIO, exercicios: meus });
+  const a = pronto(d, "app-ski-a").texto;
+  assert.match(a, /^- \[Coxa\] Agachamento guiado — 4x8/m);
+  assert.match(a, /^- \[Posteriores\] Terra romeno com halteres — 3x10/m);
+  assert.match(a, /^- \[Posteriores\] Leg curl na bola — /m);
+  // o que ela excluiu do catálogo entra com o nome do app
+  const sem = { ...d, exercicios: d.exercicios.filter((e) => e.modelo !== "pallof-press"), salvos: [], prontos: undefined };
+  assert.match(pronto(comTudoDoApp(sem), "app-ski-a").texto, /^- \[OBLÍQUOS E QUADRADO LOMBAR\] Pallof press — /m);
 });
 
 /* ---------- o histórico de carga ---------- */

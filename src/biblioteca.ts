@@ -116,6 +116,20 @@ function subgrupoPara(exercicios: Exercicio[]): (item: ItemBiblioteca) => string
     || item.sub;
 }
 
+/** Como cada exercício do app se chama para esta pessoa: o nome no catálogo dela ou, sem ele lá, o do app. */
+export function nomesNoCatalogo(exercicios: Exercicio[]): (id: string) => string {
+  const nomes = new Map<string | undefined, string>();
+  for (const e of exercicios) {
+    const id = e.modelo ?? itemEquivalente(e)?.id;
+    if (!nomes.has(id)) nomes.set(id, e.nome);
+  }
+  const subgrupo = subgrupoPara(exercicios);
+  return (id) => {
+    const item = POR_ID.get(id)!;
+    return nomes.get(id) ?? comSubgrupo(subgrupo(item), item.nome);
+  };
+}
+
 /* ---------- juntar os repetidos ---------- */
 
 const ehCopia = (e: Exercicio) => e.id.startsWith("app-");

@@ -23,6 +23,7 @@ export const GRUPOS: Grupo[] = [
   },
   { rot: "Core", tipo: "c", cats: [{ id: "core", rot: "Core" }] },
   { rot: "Aeróbico", tipo: "a", cats: [{ id: "aerobico", rot: "Aeróbico" }] },
+  { rot: "Equilíbrio e agilidade", tipo: null, cats: [{ id: "equilibrio", rot: "Equilíbrio e agilidade" }] },
   { rot: "Mobilidade", tipo: null, cats: [{ id: "mobilidade", rot: "Mobilidade" }] },
   { rot: "Combinado", tipo: null, combinado: true, cats: [{ id: "combinado", rot: "Combinado" }] },
 ];

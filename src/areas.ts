@@ -1,5 +1,7 @@
 import type { AreaEx, Cat, Exercicio, Tipo } from "./types";
-import { ehItem, emOrdem, normalizar, partesDaLinha, partirSubgrupo, nomesDoTreino } from "./treino-texto.ts";
+import {
+  ehItem, ehLinhaCabecalho, emOrdem, nomesDoTreino, normalizar, partesDaLinha, partirSubgrupo,
+} from "./treino-texto.ts";
 
 /**
  * As áreas musculares do catálogo e o que se deduz delas no texto de um treino:
@@ -19,14 +21,15 @@ export const AREAS: Area[] = [
   { id: "biceps", rot: "Bíceps" },
   { id: "triceps", rot: "Tríceps" },
   { id: "costas", rot: "Costas" },
+  { id: "equilibrio", rot: "Equilíbrio e agilidade" },
   { id: "mobilidade", rot: "Mobilidade" },
 ];
 
 export const rotuloArea = (a: AreaEx) => AREAS.find((x) => x.id === a)!.rot;
 
-/** Mobilidade não é força/core/aeróbico: usa tom neutro em vez da cor de um tipo. */
+/** Mobilidade e equilíbrio não são força/core/aeróbico: usam tom neutro em vez da cor de um tipo. */
 export const tipoDaArea = (a: AreaEx): "f" | "c" | null =>
-  a === "mobilidade" ? null : a === "core" ? "c" : "f";
+  a === "mobilidade" || a === "equilibrio" ? null : a === "core" ? "c" : "f";
 
 /** "Bíceps", "BICEPS" e "Bíceps:" são o mesmo título. */
 const chaveTitulo = (linha: string) => normalizar(linha.trim().replace(/\s*:$/, ""));
@@ -105,14 +108,24 @@ export function tiposDoTexto(texto: string): Tipo[] {
   return (["f", "c", "a"] as Tipo[]).filter((t) => achados.has(t));
 }
 
+/** O texto sem o que está sob o título "Aquecimento". */
+function semAquecimento(texto: string): string {
+  let aquecendo = false;
+  return texto.split("\n").filter((linha) => {
+    if (ehLinhaCabecalho(linha)) aquecendo = chaveTitulo(linha) === "aquecimento";
+    return !aquecendo;
+  }).join("\n");
+}
+
 /**
  * Os tipos de um treino, para marcar o dia quando ele termina. Sem cabeçalho de
- * área no texto, valem as áreas dos exercícios que estão no catálogo.
+ * área no texto, valem as áreas dos exercícios que estão no catálogo, menos os do
+ * aquecimento: aquecer com um agachamento não faz do dia um dia de força.
  */
 export function tiposDoTreino(texto: string, achar: (nome: string) => Exercicio | undefined): Tipo[] {
   const doTexto = tiposDoTexto(texto);
   if (doTexto.length) return doTexto;
-  const achados = new Set<Tipo | null>(nomesDoTreino(texto).map((n) => {
+  const achados = new Set<Tipo | null>(nomesDoTreino(semAquecimento(texto)).map((n) => {
     const ex = achar(n);
     return ex ? tipoDaArea(ex.area) : null;
   }));
