@@ -23,7 +23,7 @@ export async function criarCena(){
         float tr=step(.955,p.y)*step(p.y,1.53)*step(ax,.235)*step(1.,decote)*step(1.,cava);
         float ca=step(p.y,.985)*step(.60,p.y)*step(ax,.30);
         vec3 c=pele; c=mix(c,camisa,tr); c=mix(c,calcao,ca); if(ca>.5&&p.y<.612)c*=1.5;
-        float q=0.; for(int i=0;i<10;i++){vec3 d=(vec3(ax,p.y,p.z)-alvos[i].xyz)/raios[i]; q=max(q,(1.-smoothstep(.72,1.,length(d)))*min(1.,alvos[i].w)*((alvos[i].w>1.5&&p.x<0.)?0.:1.));}
+        float q=0.; for(int i=0;i<10;i++){vec3 d=(vec3(ax,p.y,p.z)-alvos[i].xyz)/raios[i]; q=max(q,(1.-smoothstep(.72,1.,length(d)))*min(1.,alvos[i].w)*(((alvos[i].w>1.5&&alvos[i].w<2.5&&p.x<0.)||(alvos[i].w>2.5&&p.x>0.))?0.:1.));}
         vec3 verm=vec3(.86,.20,.13); c=mix(c,mix(verm,c*vec3(1.1,.35,.25),.18),q*.82*forca);
         diffuseColor.rgb=pow(c,vec3(1.9));`);}; return m;}};
   const boneco=new Boneco(modelo,(n)=>mats[n]()); cena.add(boneco.grupo);

@@ -72,3 +72,13 @@ export const rampa=({a,zp=-.9,afast=.07,cabeca=[-6,0]})=>{const p=Math.min(78,97
 export const naBarriga=(y=.70,z=-.20)=>({p:[-.05,y,z],g:[0,0,-1],dir:[1,.05,.15],cot:[-1,-.25,.35],solta:.14});
 /** o joelho de quem tem o quadril em h e o tornozelo em a, os dois [y, z] */
 export const ondeJoelho=(h,a,lc=.433,lp=.440)=>{const dy=a[0]-h[0],dz=a[1]-h[1],D=Math.min(Math.hypot(dy,dz),lc+lp-.001),k=(lc*lc+D*D-lp*lp)/(2*lc*D),A=Math.atan2(dy,dz)+Math.acos(Math.max(-1,Math.min(1,k)));return[h[0]+lc*Math.sin(A),h[1]+lc*Math.cos(A)];};
+/** mãos na cintura de quem tem a pelve em q e o tronco inclinado `inc` */
+export const naCintura=(q,inc=0)=>{const T=pe(inc),mao=(s)=>({p:mais(q,T(.2*s,.075,.055)),g:T(-.25*s,.15,1),cot:T(s,.1,-.7),solta:.3});return{L:mao(1),R:mao(-1)};};
+/** braços esticados à frente; el = 90 na horizontal */
+export const aFrente=(el=88,abre=.05)=>par({ub:sag(el,abre),fa:sag(el+3,-abre*.6),g:[-1,0,-.1],solta:.15});
+/** mãos juntas na frente do peito */
+export const noPeito=(q,inc=0)=>{const T=pe(inc),mao=(s)=>({p:mais(q,T(.034*s,.335,.25)),g:T(-.12*s,.75,-.5),dir:T(-.55*s,.45,.45),cot:T(.9*s,-.75,.1),solta:.35});return{L:mao(1),R:mao(-1)};};
+/** braços cruzados no peito, com o tronco inclinado `inc` */
+export const cruzadas=(inc=0)=>{const T=pe(inc);return{L:{ub:T(.12,-.84,.46),fa:T(-.93,.30,.02),g:T(.30,.92,.1),solta:.1},R:{ub:T(-.12,-.80,.58),fa:T(.93,.26,.10),g:T(-.30,.92,.1),solta:.1}};};
+/** halter em pé, seguro com as duas mãos junto ao peito: centro dele e as mãos */
+export const goblet=(q,inc=0)=>{const c=mais(q,pe(inc)(0,.42,.24)),mao=(s)=>({p:[c[0]+.05*s,c[1],c[2]],g:[-.2*s,0,-1],dir:[-.25*s,.9,.15],cot:[.35*s,-1,.1],solta:.55});return{c:[c[0],c[1]-.01,c[2]],maos:{L:mao(1),R:mao(-1)}};};

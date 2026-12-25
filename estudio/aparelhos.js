@@ -1,6 +1,6 @@
 import * as THREE from "three"; import {V,v} from "./boneco.js"; const G=Math.PI/180;
 const M=(c,r=.55,m=.15)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
-export const mat={aco:M("#8d96a1",.45,.35),escuro:M("#3b424c",.6,.2),preto:M("#24282e",.7),estofado:M("#2e4a63",.8,0),pega:M("#1c1f24",.8),cabo:M("#15181c",.6),carro:M("#f08a1d",.5,.1),disco:M("#30353d",.6,.2),cromado:M("#c9cfd6",.25,.5),caixa:M("#a98662",.85,0),corda:M("#4a4036",.95,0),tapete:M("#9fb6c6",.95,0),bola:M("#3f7fc4",.45,.02),faixa:M("#e2553a",.7,0),parede:M("#dfe3e8",.95,0),borracha:M("#2b2f36",.85,0)};
+export const mat={aco:M("#8d96a1",.45,.35),escuro:M("#3b424c",.6,.2),preto:M("#24282e",.7),estofado:M("#2e4a63",.8,0),pega:M("#1c1f24",.8),cabo:M("#15181c",.6),carro:M("#f08a1d",.5,.1),disco:M("#30353d",.6,.2),cromado:M("#c9cfd6",.25,.5),caixa:M("#a98662",.85,0),corda:M("#4a4036",.95,0),tapete:M("#9fb6c6",.95,0),bola:M("#3f7fc4",.45,.02),faixa:M("#e2553a",.7,0),parede:M("#dfe3e8",.95,0),borracha:M("#2b2f36",.85,0),trx:M("#f0b400",.7,0),bosu:M("#2f7fd0",.5,.02),fita:M("#f08a1d",.8,0),bota:M("#e9edf1",.4,.05)};
 export class Aparelhos{
   static preto=mat.preto;
   constructor(g){this.g=g;this.pts=[];} limpar(){for(const o of[...this.g.children]){this.g.remove(o);o.geometry?.dispose();}this.pts=[];}
@@ -84,5 +84,30 @@ export class Aparelhos{
   suica({x=0,z=0,r=.32}={}){const b=this.poe(new THREE.SphereGeometry(r,56,40),mat.bola);b.position.set(x,r-.004,z);this.pts.push(V(x,r*2,z),V(x,0,z+r),V(x+r,r,z));return b;}
   /** barra EZ: `u` é o lado para onde a curva sobe */
   barraEZ(c,u=[0,1,0],{comp=.60,disco=.115}={}){c=v(c);const U=v(u).normalize(),w=(x,k)=>c.clone().add(V(x,0,0)).addScaledVector(U,k);for(const s of[-1,1]){const l=[[0,.026],[.035,.026],[.115,-.022],[.20,.030],[.275,0],[comp,0]];for(let i=0;i<l.length-1;i++){const a=w(s*l[i][0],l[i][1]),b=w(s*l[i+1][0],l[i+1][1]);this.cil(a,b,.0145,mat.cromado);this.bola(b,.0146,mat.cromado);}this.cil(w(s*(comp-.17),0),w(s*(comp-.11),0),disco,mat.disco,disco,34);this.cil(w(s*(comp-.18),0),w(s*(comp-.10),0),.027,mat.aco);this.pts.push(w(s*comp,0));}}
+  /** fita de suspensão (TRX), da mão até o gancho em `o` */
+  alca(p,g,o){p=v(p);g=v(g).normalize();o=v(o);const d=o.clone().sub(p).normalize(),n=p.clone().addScaledVector(d,.19);this.cil(p.clone().addScaledVector(g,.066),p.clone().addScaledVector(g,-.066),.0175,mat.pega);
+    for(const s of[-1,1])this.tubo([p.clone().addScaledVector(g,s*.066),p.clone().addScaledVector(g,s*.056).addScaledVector(d,.07),n],.007,mat.preto);this.cil(n,o,.0095,mat.trx,.0095,10);return n;}
+  /** o mesmo TRX com o calcanhar apoiado na alça: `p` é o tornozelo, `u` o rumo dos dedos do pé */
+  alcaPe(p,o,u=[0,1,0]){p=v(p);o=v(o);const U=v(u).normalize(),n=p.clone().add(V(0,.27,0)),k=n.clone().lerp(o,.02);const b=p.clone().addScaledVector(U,.0).add(V(0,-.062,.02));
+    for(const s of[-1,1])this.tubo([b,b.clone().add(V(s*.05,.022,0)),p.clone().add(V(s*.062,.07,.01)),p.clone().add(V(s*.045,.17,0)),n],.0085,mat.preto);this.cil(n,o,.0095,mat.trx,.0095,10);return k;}
+  /** poste com braço, onde o TRX fica preso: o gancho sai em (0, y, z), e a pessoa fica do lado de -z */
+  gancho({y=2.1,z=.95}={}){const t=z+.20;this.caixa([0,(y+.10)/2,t],[.07,y+.10,.07],mat.aco);this.caixa([0,y+.07,z+.08],[.06,.06,.30],mat.aco);this.caixa([0,.03,t],[.40,.06,.34],mat.escuro);this.cil([0,y+.05,z],[0,y,z],.012,mat.cromado);this.bola([0,y,z],.022,mat.preto);this.pts.push(V(0,y+.10,t),V(.2,0,t+.17),V(-.2,0,t+.17));return V(0,y,z);}
+  /** meia-bola (BOSU) com a parte redonda para cima; devolve a altura dela a `d` metros do centro */
+  bosu({x=0,z=0,r=.31,h=.21}={}){const g=new THREE.SphereGeometry(r,56,28,0,Math.PI*2,0,Math.PI/2);g.scale(1,h/r,1);const c=this.poe(g,mat.bosu);c.position.set(x,.035,z);this.cil([x,0,z],[x,.036,z],r+.012,mat.preto,r+.012,56);this.pts.push(V(x+r,0,z),V(x-r,0,z),V(x,0,z+r));return(d)=>.035+h*Math.sqrt(Math.max(0,1-(d/r)**2));}
+  /** corda naval: sai da mão no rumo `g`, faz a onda e termina no chão, em `fim`. fase 0 = mão em cima */
+  cordaNaval(p,g,fim,{fase=0,amp=.15,ondas=1.6}={}){p=v(p);fim=v(fim);const G0=v(g).normalize(),r=.0195,n=70,L=[p.clone().addScaledVector(G0,-.08),p.clone()],t0=.16;
+    const onda=(s)=>{const q=p.clone().lerp(fim,s);q.y=Math.max(r,r+(p.y-r)*(1-s)**2.4+(1-s)**.7*Math.min(1,s*4)*amp*(1-Math.cos(2*Math.PI*ondas*s+(fase?Math.PI:0))));return q;};
+    const a=p,b=onda(t0),db=onda(t0+.02).sub(onda(t0-.02)).multiplyScalar(t0/.04*.9),da=G0.clone().multiplyScalar(a.distanceTo(b)*1.1);
+    for(let i=1;i<=n;i++){const s=i/n;if(s>=t0){L.push(onda(s));continue;}const u=s/t0,u2=u*u,u3=u2*u;L.push(a.clone().multiplyScalar(2*u3-3*u2+1).addScaledVector(da,u3-2*u2+u).addScaledVector(b,3*u2-2*u3).addScaledVector(db,u3-u2));}
+    this.poe(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(L),240,r,12),mat.corda);this.cil(p.clone().addScaledVector(G0,-.09),p.clone().addScaledVector(G0,.07),.0215,mat.preto);}
+  /** linha marcada no chão, ao longo de z */
+  linha({x=0,z=0,comp=1.3,larg=.05}={}){this.caixa([x,.002,z],[larg,.004,comp],mat.fita);this.pts.push(V(x,0,z+comp/2),V(x,0,z-comp/2));}
+  /** banco reto e estreito, com quatro pés nas pontas: sobra espaço embaixo dele */
+  bancoLivre({x=0,z=0,alt=.45,comp=1.1,larg=.28}={}){this.almofada([x,alt-.0375,z],[larg,.075,comp],mat.estofado);for(const a of[-1,1]){const w=z+a*(comp/2-.24);this.caixa([x,alt-.09,w],[larg-.02,.035,.045],mat.escuro);for(const b of[-1,1]){this.cil([x+b*(larg/2-.03),alt-.09,w],[x+b*(larg/2-.01),0,w],.017,mat.aco);}}this.pts.push(V(x+larg/2,0,z+comp/2),V(x+larg/2,alt,z+comp/2));}
+  /** bota de ski sobre o pé e a canela, na pose em que o boneco está; a sola tem .03 */
+  bota(b,s){const a=b.mundoP("foot."+s),j=b.mundoP("lowerleg01."+s),d=j.clone().sub(a).normalize(),q=b.mundoQ("foot."+s),w=(x,y,z)=>V(x,y,z).applyQuaternion(q).add(a);
+    this.almofada(w(0,-.098,.055),[.108,.035,.335],mat.preto,q,.04);this.almofada(w(0,-.045,.055),[.112,.085,.315],mat.bota,q,.045);this.almofada(w(0,.008,.045),[.100,.06,.20],mat.bota,q,.04);
+    this.cil(a.clone().addScaledVector(d,-.03),a.clone().addScaledVector(d,.245),.071,mat.bota,.077,30);this.cil(a.clone().addScaledVector(d,.243),a.clone().addScaledVector(d,.262),.071,mat.preto,.069,30);
+    const lado=V(1,0,0).applyQuaternion(q),f=lado.clone().cross(d).normalize(),qc=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(d.clone().cross(f),d,f));for(const k of[.06,.125,.19]){const c=a.clone().addScaledVector(d,k).addScaledVector(f,.074);this.caixa(c,[.085,.016,.016],mat.cromado,qc);}for(const k of[.09,.15])this.caixa(w(0,-.012-.02*(k>.1),k),[.108,.016,.014],mat.cromado,q);}
   caneleira(b,s,orig){const a=b.mundoP("foot."+s),j=b.mundoP("lowerleg01."+s);const d=j.clone().sub(a).normalize();const c=a.clone().addScaledVector(d,.05);this.cil(c.clone().addScaledVector(d,-.03),c.clone().addScaledVector(d,.035),.056,mat.preto,.058);const o=v(orig).sub(c).normalize();const an=c.clone().addScaledVector(o,.075);this.bola(an,.013,mat.cromado);this.cabo(an,orig);}
 }

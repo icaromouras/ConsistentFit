@@ -11,7 +11,7 @@ function enquadrar(e){const P=pontos(e);const[az,el]=e.cam.map(x=>x*Math.PI/180)
   const f=c.sol;f.position.copy(C).addScaledVector(d,2.6).add(V(0,4.2,0)).addScaledVector(x,e.luz??-1.5);/* luz: lado de onde vem o sol */f.target.position.copy(C);return[LW,LH];}
 const el=(n,o,pai=svg)=>{const x=document.createElementNS(NS,n);for(const k in o)k==="txt"?x.textContent=o[k]:x.setAttribute(k,o[k]);pai.append(x);return x;};
 window.quadro=(id,t)=>{const e=EX[id];const[LW,LH]=enquadrar(e);const px=(p)=>{const k=(Array.isArray(p)?V(...p):p.clone()).project(c.cam);return[(k.x+1)/2*LW,(1-k.y)/2*LH];};
-  const u=c.uni;u.alvos.value.forEach(x=>x.set(0,-9,0,0));let i=0;for(const n of e.mus)for(const[p,r]of MUS[n]){u.alvos.value[i].set(...p,e.so?2:1);u.raios.value[i].set(...r);i++;}
+  const u=c.uni;u.alvos.value.forEach(x=>x.set(0,-9,0,0));let i=0;for(const n of e.mus)for(const[p,r]of MUS[n]){u.alvos.value[i].set(...p,e.so===-1?3:e.so?2:1);/* 1 = os dois lados, 2 = só o esquerdo, 3 = só o direito */u.raios.value[i].set(...r);i++;}
   svg.replaceChildren();const trilhas=[];if(t===0)for(const s of e.seta??[]){const l=[],i0=e.s0??0,i1=e.s1??1,K=e.k??16;for(let k=0;k<=K;k++){const r=montar(e,i0+(i1-i0)*k/K);l.push(px(typeof s==="function"?s(r,c.boneco):s==="bar"?r.barra:s[0]==="p"?c.boneco.mundoP("foot."+s[1]):c.boneco.ult[s].mao));}trilhas.push(l);}
   if(t===0&&e.guia){montar(e,0);const o=c.boneco.mundoP('upperarm01.L');trilhas.length=0;trilhas.push([px(o.clone().add(V(.13,-.04,0))),px(o.clone().add(V(.13,.07,0))),px(o.clone().add(V(.13,.17,0)))]);}
   const r=montar(e,t);c.render();
