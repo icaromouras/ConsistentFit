@@ -47,6 +47,10 @@ export const partesDaLinha = (linha: string): { nome: string; detalhe: string } 
   return m ? { nome: m[1].trim(), detalhe: m[2].trim() } : { nome: conteudo, detalhe: "" };
 };
 
+/** As séries como vão para a tela: na quebra de linha, o número não se separa da medida ("2 s", "3 min"). */
+export const comMedidaJunta = (detalhe: string): string =>
+  detalhe.replace(/(\d) (?=(?:s|min|h|m|km|kg)(?![\p{L}\d]))/giu, "$1\u00a0");
+
 /** Troca só o nome de uma linha de item, mantendo o marcador e as séries como estão. */
 export function trocarNomeDaLinha(linha: string, novo: string): string {
   const marcador = linha.match(MARCADOR)?.[0] ?? "";

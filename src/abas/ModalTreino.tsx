@@ -6,7 +6,7 @@ import { useAcoes } from "../acoes-ctx";
 import { areaDaLinha, tipoDaArea, tiposDoTreino } from "../areas";
 import { cargaNoDia } from "../carga";
 import {
-  anunciosDeSubgrupo, chaveNome, ehItem, ehLinhaCabecalho, indiceDoCatalogo, nomesDoTreino,
+  anunciosDeSubgrupo, chaveNome, comMedidaJunta, ehItem, ehLinhaCabecalho, indiceDoCatalogo, nomesDoTreino,
   partesDaLinha, partirSubgrupo, progresso,
 } from "../treino-texto";
 import { PARADO, useAoSair, useSegurar, useTelaAcesa, useTravarRolagem } from "../ganchos";
@@ -259,7 +259,7 @@ export default function ModalTreino({
                     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 12px", marginTop: 4 }}>
                       {det && (
                         <span onClick={alternar} {...segurar(ex)} style={{ ...est.num, ...parado, minWidth: 0, fontSize: 15, lineHeight: 1.45, color: feito ? C.soft : C.ink, overflowWrap: "anywhere", cursor: "pointer" }}>
-                          {det}
+                          {comMedidaJunta(det)}
                         </span>
                       )}
                       {ex && peso(ex, visivel)}

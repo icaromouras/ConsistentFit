@@ -6,7 +6,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync } from "node:fs";
 import {
-  anunciosDeSubgrupo, ehItem, indiceDoCatalogo, nomesDoTreino, partesDaLinha, partirSubgrupo, progresso,
+  anunciosDeSubgrupo, comMedidaJunta, ehItem, indiceDoCatalogo, nomesDoTreino, partesDaLinha, partirSubgrupo,
+  progresso,
 } from "../src/treino-texto.ts";
 import { agendadosNoDia, patchRepeticao, renomearExercicio, lerBackup, VAZIO } from "../src/dados.ts";
 import { chaveDoExercicio, comBiblioteca, itemEquivalente } from "../src/biblioteca.ts";
@@ -118,6 +119,11 @@ const base = (): Dados => ({
   agendamentos: [ag({ texto: "PEITO\n- [Médio] Supino reto — 4x10\n- Crucifixo — 3x12" })],
   salvos: [{ id: "s", cat: "peito", nome: "A", texto: "PEITO\n- Supino reto - 4x8\nSupino reto é o principal" }],
   dias: { "2026-12-01": { f: true, feitos: ["[médio] supino reto", "crucifixo"] }, "2026-12-08": { feitos: ["supino reto"] } },
+});
+
+test("na tela, o número não se separa da medida na quebra de linha", () => {
+  assert.equal(comMedidaJunta("4x8 · suba em 1 ou 2 s · descanso 2 min"), "4x8 · suba em 1 ou 2\u00a0s · descanso 2\u00a0min");
+  assert.equal(comMedidaJunta("3x10 a 12 · 8 sem carga · 2 séries · 90s"), "3x10 a 12 · 8 sem carga · 2 séries · 90s");
 });
 
 test("renomear no catálogo leva junto treinos e marcações de feito", () => {
