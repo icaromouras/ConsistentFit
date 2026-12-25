@@ -706,7 +706,11 @@ sem datas.
 
 - **Entrega** como a dos exercícios (§7.2): ao abrir, ao importar e depois de "apagar
   tudo", uma vez só por treino. `prontos` guarda os ids já entregues: o que a pessoa
-  excluir não volta, e o que ela mudar não é refeito.
+  excluir não volta sozinho, e o que ela mudar não é refeito.
+- **Excluiu sem querer?** Enquanto faltar algum, o fim da lista de treinos mostra
+  `1 treino do app excluído`, fechado para não incomodar quem excluiu de propósito.
+  Aberto, cada um tem `Trazer de volta`: ele volta como veio, no lugar dele entre os
+  treinos do app, e a tela vai até ele. Com o editor aberto, essa linha some.
 - **No código, cada exercício é o id da biblioteca.** Na entrega, o id vira o nome que ele
   tem no catálogo **daquela pessoa**: se ela o chama de outro jeito ou o pôs em outro
   subgrupo, é assim que ele entra, e a ficha, o peso e as fotos já saem ligados.

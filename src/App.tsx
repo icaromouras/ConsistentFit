@@ -14,7 +14,7 @@ import {
   limparFotos, mensagemDeFalha, novoIdFoto,
 } from "./fotos-db";
 import { esquecerRascunhos, rolagemSuave, useHoje } from "./ganchos";
-import { comTudoDoApp } from "./treinos-prontos";
+import { comTudoDoApp, trazerPronto } from "./treinos-prontos";
 import { useVersaoNova } from "./versao";
 import BarraAbas, { type Aba } from "./BarraAbas";
 import Mes from "./abas/Mes";
@@ -143,6 +143,8 @@ export default function App() {
     mudar((d) => ({ ...d, salvos: d.salvos.map((s) => (s.id === id ? { ...s, ...patch } : s)) })), [mudar]);
   const delSalvo = useCallback((id: string) =>
     mudar((d) => ({ ...d, salvos: d.salvos.filter((s) => s.id !== id) })), [mudar]);
+  const trazerSalvo = useCallback((id: string) =>
+    mudar((d) => trazerPronto(d, id)), [mudar]);
 
   const addEx = useCallback((e: Exercicio) =>
     mudar((d) => ({ ...d, exercicios: [...d.exercicios, e] })), [mudar]);
@@ -364,6 +366,7 @@ export default function App() {
                 addSalvo={addSalvo}
                 upSalvo={upSalvo}
                 delSalvo={delSalvo}
+                trazerSalvo={trazerSalvo}
                 hojeIso={hoje}
                 hoje={dados.dias[hoje] || {}}
                 setDia={(patch) => setDia(hoje, patch)}

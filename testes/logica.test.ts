@@ -20,7 +20,7 @@ import {
   abrirLinha, arrumarTexto, escreverLinha, juntarTreino, removerLinha, removerSecao, temTreino, textoDaLinha, tirarTreino,
 } from "../src/montagem.ts";
 import { TEMAS, contraste, corLegivel, textoSobre, type Paleta } from "../src/temas.ts";
-import { PRONTOS, comTudoDoApp } from "../src/treinos-prontos.ts";
+import { PRONTOS, comTudoDoApp, prontosExcluidos, trazerPronto } from "../src/treinos-prontos.ts";
 import type { Agendamento, Dados, Exercicio, TreinoSalvo } from "../src/types.ts";
 
 const ag = (extra: Partial<Agendamento> = {}): Agendamento => ({
@@ -574,6 +574,21 @@ test("os treinos prontos chegam uma vez só, e o que foi excluído não volta", 
   assert.equal(comTudoDoApp({ ...d, prontos: undefined }).salvos.length, ids.length);
 });
 
+test("um treino pronto excluído volta quando a pessoa pede, como veio e no mesmo lugar", () => {
+  const d = comTudoDoApp(VAZIO);
+  const meu: TreinoSalvo = { id: "m", cat: "peito", nome: "Peito 1", texto: "PEITO\n- Supino" };
+  const sem = { ...d, salvos: [...d.salvos.slice(1), meu] };
+  assert.deepEqual(prontosExcluidos(sem.salvos).map((t) => t.id), ["app-ski-a"]);
+  const volta = trazerPronto(sem, "app-ski-a");
+  assert.deepEqual(volta, { ...d, salvos: [...d.salvos, meu] });
+  assert.deepEqual(prontosExcluidos(volta.salvos), []);
+  // dois toques seguidos não repetem o treino
+  assert.equal(trazerPronto(volta, "app-ski-a"), volta);
+  // todos excluídos e trazidos fora de ordem: ficam na ordem em que vieram
+  const ids = ["app-ski-montanha", "app-ski-a", "app-ski-bosu", "app-ski-b"];
+  assert.deepEqual(ids.reduce<Dados>((x, id) => trazerPronto(x, id), { ...d, salvos: [] }).salvos, d.salvos);
+});
+
 test("os treinos prontos só têm exercício do catálogo, com séries, e cada linha se marca sozinha", () => {
   const d = comTudoDoApp(VAZIO);
   const achar = indiceDoCatalogo(d.exercicios);
@@ -606,6 +621,8 @@ test("os treinos prontos usam o nome que a pessoa deu a cada exercício", () => 
   assert.match(a, /^- \[Coxa\] Agachamento guiado — 4x8/m);
   assert.match(a, /^- \[Posteriores\] Terra romeno com halteres — 3x10/m);
   assert.match(a, /^- \[Posteriores\] Leg curl na bola — /m);
+  // também quando volta depois de excluído
+  assert.equal(pronto(trazerPronto({ ...d, salvos: [] }, "app-ski-a"), "app-ski-a").texto, a);
   // o que ela excluiu do catálogo entra com o nome do app
   const sem = { ...d, exercicios: d.exercicios.filter((e) => e.modelo !== "pallof-press"), salvos: [], prontos: undefined };
   assert.match(pronto(comTudoDoApp(sem), "app-ski-a").texto, /^- \[OBLÍQUOS E QUADRADO LOMBAR\] Pallof press — /m);

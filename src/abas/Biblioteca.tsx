@@ -1,11 +1,12 @@
 import { useState } from "react";
 import type { Cat, DiaInfo, Exercicio, TreinoSalvo } from "../types";
-import { fundoTipos } from "../temas";
+import { fundoTipos, plural } from "../temas";
 import { useTema } from "../tema-ctx";
 import { uid } from "../dados";
 import { GRUPOS, ROT_CAT, grupoDe, type Grupo } from "../categorias";
 import { sugerirCategoria } from "../areas";
 import { arrumarTexto } from "../montagem";
+import { prontosExcluidos } from "../treinos-prontos";
 import { ehLinhaCabecalho, nomesDoTreino } from "../treino-texto";
 import { useAcompanhar, useRascunho } from "../ganchos";
 import Icone from "../Icone";
@@ -37,13 +38,15 @@ interface Props {
   addSalvo: (t: TreinoSalvo) => void;
   upSalvo: (id: string, patch: Partial<TreinoSalvo>) => void;
   delSalvo: (id: string) => void;
+  /** traz de volta um treino do app que foi excluído */
+  trazerSalvo: (id: string) => void;
   hojeIso: string;
   /** o dia de hoje: seguir um treino guardado marca o que já foi feito hoje */
   hoje: DiaInfo;
   setDia: (patch: Partial<DiaInfo>) => void;
 }
 
-export default function Biblioteca({ salvos, exercicios, addSalvo, upSalvo, delSalvo, hojeIso, hoje, setDia }: Props) {
+export default function Biblioteca({ salvos, exercicios, addSalvo, upSalvo, delSalvo, trazerSalvo, hojeIso, hoje, setDia }: Props) {
   const { C, est, cor, tema, primario } = useTema();
   const [aberto, setAberto] = useState<string | null>(null);
 
@@ -115,6 +118,17 @@ export default function Biblioteca({ salvos, exercicios, addSalvo, upSalvo, delS
     addSalvo({ id: uid(), cat, nome: nome.trim(), texto: arrumarTexto(texto) });
     setMsg(`Salvo como "${nome.trim()}" em ${ROT_CAT[cat]}.`);
     setRascunho(null);
+  };
+
+  /* --- os treinos do app que foram excluídos: voltam com um toque, e a tela vai até eles --- */
+  const excluidos = prontosExcluidos(salvos);
+  const [verExcluidos, setVerExcluidos] = useState(false);
+  const [trazido, setTrazido] = useState<string | null>(null);
+  useAcompanhar(trazido, (id) => document.getElementById(`treino-${id}`));
+  const trazer = (t: TreinoSalvo) => {
+    trazerSalvo(t.id);
+    setTrazido(t.id);
+    setMsg(`"${t.nome}" voltou para ${ROT_CAT[t.cat]}.`);
   };
 
   const sugerida = sugerirCategoria(texto);
@@ -204,7 +218,7 @@ export default function Biblioteca({ salvos, exercicios, addSalvo, upSalvo, delS
       {editorAberto && !origem && editor}
 
       {salvos.length === 0 && !editorAberto && (
-        <p style={{ ...est.card, ...est.dica, fontSize: 15 }}>
+        <p style={{ ...est.card, ...est.dica, fontSize: 15, marginBottom: 20 }}>
           Nada guardado ainda. Um treino salvo pode ser um bloco pequeno (só bíceps, só core) ou um treino inteiro.
           Depois é só juntar os blocos para montar o treino do dia.
         </p>
@@ -261,6 +275,34 @@ export default function Biblioteca({ salvos, exercicios, addSalvo, upSalvo, delS
           </section>
         );
       })}
+
+      {excluidos.length > 0 && !editorAberto && (
+        <section>
+          <button
+            aria-expanded={verExcluidos}
+            onClick={() => setVerExcluidos(!verExcluidos)}
+            style={{
+              ...est.ghost, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8,
+              width: "100%", border: `1px dashed ${C.borda}`, fontWeight: 400, textAlign: "left",
+            }}
+          >
+            {plural(excluidos.length, "treino do app excluído", "treinos do app excluídos")}
+            <Icone nome="baixo" tam={20} style={{ color: C.soft, transform: verExcluidos ? "rotate(180deg)" : undefined }} />
+          </button>
+
+          {verExcluidos && excluidos.map((t) => (
+            <div key={t.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 0 0 2px" }}>
+              <div style={{ flex: 1, minWidth: 0, fontSize: 16, lineHeight: 1.35 }}>
+                <span style={{ display: "block", fontWeight: 600, overflowWrap: "anywhere" }}>{t.nome}</span>
+                <span style={est.dica}>{resumoTreino(t.texto)}</span>
+              </div>
+              <button style={{ ...est.ghost, flexShrink: 0 }} aria-label={`Trazer de volta: ${t.nome}`} onClick={() => trazer(t)}>
+                Trazer de volta
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
 
       {salvoAberto && (
         <ModalTreino

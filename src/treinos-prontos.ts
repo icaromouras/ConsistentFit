@@ -5,7 +5,7 @@ import type { Dados, TreinoSalvo } from "./types";
 /**
  * Os treinos que já vêm guardados na aba Treinos. Como os exercícios do app,
  * cada um é entregue uma vez só (`Dados.prontos` guarda os ids): dali em diante
- * é da pessoa, que pode mudar ou excluir, e o excluído não volta.
+ * é da pessoa, que pode mudar ou excluir, e o excluído só volta se ela pedir.
  *
  * No texto daqui, cada exercício é o id dele na biblioteca. O nome entra na
  * entrega, como está no catálogo da pessoa: é pelo nome que a linha se liga ao
@@ -128,3 +128,18 @@ function comTreinosProntos(dados: Dados): Dados {
 
 /** Os dados com tudo o que vem com o app: os exercícios e, montados com eles, os treinos. */
 export const comTudoDoApp = (dados: Dados): Dados => comTreinosProntos(comBiblioteca(dados));
+
+/** Os treinos do app que a pessoa excluiu. Só voltam quando ela pede. */
+export const prontosExcluidos = (salvos: TreinoSalvo[]): TreinoSalvo[] =>
+  PRONTOS.filter((t) => !salvos.some((s) => s.id === t.id));
+
+/** Traz um deles de volta, como veio e no lugar dele entre os treinos do app. */
+export function trazerPronto(dados: Dados, id: string): Dados {
+  const treino = prontosExcluidos(dados.salvos).find((t) => t.id === id);
+  if (!treino) return dados;
+  const seguintes = new Set(PRONTOS.slice(PRONTOS.indexOf(treino) + 1).map((t) => t.id));
+  const i = dados.salvos.findIndex((s) => seguintes.has(s.id));
+  const onde = i < 0 ? dados.salvos.length : i;
+  const texto = comNomes(treino.texto, nomesNoCatalogo(dados.exercicios));
+  return { ...dados, salvos: [...dados.salvos.slice(0, onde), { ...treino, texto }, ...dados.salvos.slice(onde)] };
+}
