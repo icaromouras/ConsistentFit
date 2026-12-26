@@ -7,6 +7,9 @@ import react from '@vitejs/plugin-react'
 /** O momento da compilação identifica a versão: na aba Dados e no que fica guardado no aparelho. */
 const VERSAO = new Date().toISOString()
 
+const resumo = (conteudo: string | Buffer, letras: number) =>
+  createHash('sha256').update(conteudo).digest('hex').slice(0, letras)
+
 /** Gera o sw.js, que faz o app abrir sem internet: src/sw.js mais a lista do que foi compilado. */
 const semInternet = (): Plugin => ({
   name: 'sem-internet',
@@ -18,12 +21,11 @@ const semInternet = (): Plugin => ({
       .map((f) => relative(saida, join(f.parentPath, f.name)).replaceAll('\\', '/'))
       .sort()
     const ehImagem = (a: string) => a.startsWith('exercicios/')
-    const imagens = arquivos.filter(ehImagem)
-    const conteudo = createHash('sha256')
-    for (const a of imagens) conteudo.update(a).update(readFileSync(join(saida, a)))
+    // com o resumo de cada uma, o sw.js sabe quais das que já guardou continuam iguais
+    const imagens = Object.fromEntries(arquivos.filter(ehImagem).map((a) => [a, resumo(readFileSync(join(saida, a)), 10)]))
     const constantes = {
       VERSAO,
-      VERSAO_IMAGENS: conteudo.digest('hex').slice(0, 12),
+      VERSAO_IMAGENS: resumo(JSON.stringify(imagens), 12),
       IMAGENS: imagens,
       PAGINA: readFileSync(join(saida, 'index.html'), 'utf8'),
       ARQUIVOS: arquivos.filter((a) => !ehImagem(a)),

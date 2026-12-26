@@ -1,7 +1,8 @@
 /*
  * Guarda o app no aparelho, para ele abrir sem internet. A cada compilação, o
  * vite.config.ts põe no começo deste arquivo as constantes: VERSAO, PAGINA (o
- * index.html), ARQUIVOS (todo o resto), IMAGENS (as dos exercícios) e VERSAO_IMAGENS. Os dados do usuário não passam por aqui:
+ * index.html), IMAGENS (as dos exercícios, com um resumo do conteúdo de cada uma),
+ * VERSAO_IMAGENS e ARQUIVOS (todo o resto). Os dados do usuário não passam por aqui:
  * ficam no localStorage e no IndexedDB.
  *
  * - A página vem da rede, para uma versão nova aparecer assim que é publicada.
@@ -9,13 +10,15 @@
  * - Os outros arquivos têm o conteúdo no nome: o guardado nunca está velho.
  * - As imagens dos exercícios são muitas: ficam num depósito à parte, que só é
  *   refeito quando alguma delas muda, e chegam depois, sem atrasar a abertura.
+ *   As que continuam iguais passam do depósito antigo para o novo, sem baixar.
  *
  * Para desligar isto um dia, publique um sw.js que só apague os caches e chame
  * self.registration.unregister(). Tirar o arquivo do ar não basta.
  */
 const PREFIXO = "consistentfit-";
 const CACHE = PREFIXO + VERSAO;
-const CACHE_IMAGENS = `${PREFIXO}imagens-${VERSAO_IMAGENS}`;
+const DEPOSITO = `${PREFIXO}imagens-`;
+const CACHE_IMAGENS = DEPOSITO + VERSAO_IMAGENS;
 /** quanto se espera por uma das duas fontes, a rede e o que está guardado, antes de tentar a outra */
 const ESPERA_MS = 1500;
 
@@ -35,8 +38,9 @@ self.addEventListener("install", (e) => {
 
 self.addEventListener("activate", (e) => {
   e.waitUntil((async () => {
-    // o endereço é dividido com outros sites do mesmo dono: só mexe no que é deste app
-    const velhos = (await caches.keys()).filter((n) => n.startsWith(PREFIXO) && n !== CACHE && n !== CACHE_IMAGENS);
+    // o endereço é dividido com outros sites do mesmo dono: só mexe no que é deste app.
+    // as imagens de antes ficam até baixarImagens: apagar tantas aqui atrasaria a abertura
+    const velhos = (await caches.keys()).filter((n) => n.startsWith(PREFIXO) && !n.startsWith(DEPOSITO) && n !== CACHE);
     await Promise.all(velhos.map((n) => caches.delete(n)));
     await self.clients.claim();
   })());
@@ -55,26 +59,55 @@ async function arquivo(pedido) {
 
 const ehImagem = (url) => url.startsWith(`${self.registration.scope}exercicios/`);
 
+/** os depósitos de imagens de versões anteriores */
+const deAntes = async () => (await caches.keys()).filter((n) => n.startsWith(DEPOSITO) && n !== CACHE_IMAGENS);
+
+const resumo = async (corpo) => {
+  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", corpo));
+  return [...bytes.slice(0, 5)].map((b) => b.toString(16).padStart(2, "0")).join("");
+};
+
+/** A imagem que uma versão anterior guardou, se ela não mudou: passa para o depósito de agora. */
+async function aproveitar(url) {
+  const certo = IMAGENS[url.slice(self.registration.scope.length)];
+  for (const nome of await deAntes()) {
+    const r = await guardado(url, nome);
+    if (!r || (await resumo(await r.clone().arrayBuffer())) !== certo) continue;
+    await caches.open(CACHE_IMAGENS).then((c) => c.put(url, r.clone())).catch(() => {});
+    return r;
+  }
+}
+
 async function imagem(pedido) {
-  const copia = guardado(pedido, CACHE_IMAGENS);
+  const copia = guardado(pedido, CACHE_IMAGENS).then((r) => r ?? aproveitar(pedido.url)).catch(() => undefined);
   const pronta = await Promise.race([copia, espera()]);
   if (pronta) return pronta;
   // o nome não muda quando a imagem muda: "no-cache" confere com o servidor
   return fetch(pedido.url, { cache: "no-cache" }).catch(async (erro) => (await copia) ?? Promise.reject(erro));
 }
 
-/** Baixa as imagens que ainda faltam, poucas de cada vez. Interrompido, continua na próxima abertura. */
+/** Guarda as imagens que ainda faltam, poucas de cada vez. Interrompido, continua na próxima abertura. */
 let baixando = null;
 async function baixarImagens() {
   const cache = await caches.open(CACHE_IMAGENS);
-  const tem = new Set((await cache.keys()).map((p) => p.url));
-  const faltam = IMAGENS.map((a) => new URL(a, self.registration.scope).href).filter((u) => !tem.has(u));
-  await Promise.all(Array.from({ length: 4 }, async () => {
-    for (let u = faltam.shift(); u; u = faltam.shift()) {
-      const r = await fetch(u, { cache: "no-cache" });
-      if (r.ok) await cache.put(u, r);
-    }
-  }));
+  const faltam = async () => {
+    const tem = new Set((await cache.keys()).map((p) => p.url));
+    return Object.keys(IMAGENS).map((a) => new URL(a, self.registration.scope).href).filter((u) => !tem.has(u));
+  };
+  const cadaUma = async (fazer) => {
+    const fila = await faltam();
+    await Promise.all(Array.from({ length: 4 }, async () => {
+      for (let u = fila.shift(); u; u = fila.shift()) await fazer(u);
+    }));
+  };
+  const antigos = await deAntes();
+  if (antigos.length) await cadaUma(aproveitar);
+  await cadaUma(async (u) => {
+    const r = await fetch(u, { cache: "no-cache" });
+    if (r.ok) await cache.put(u, r);
+  });
+  // só com todas no lugar os depósitos de antes podem sair
+  if (!(await faltam()).length) await Promise.all(antigos.map((n) => caches.delete(n)));
 }
 
 async function pagina(pedido) {

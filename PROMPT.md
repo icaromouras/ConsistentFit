@@ -891,8 +891,10 @@ exercícios à parte. Guarda tudo na instalação, menos as imagens, e atende as
   cópia nunca está velha.
 - **As imagens dos exercícios** (uns 12 MB) são baixadas em segundo plano, quatro por
   vez, segundos depois de o app abrir; interrompido, continua na próxima vez. Ficam
-  num depósito próprio, que só muda quando alguma imagem muda: versão nova do app não
-  baixa tudo de novo.
+  num depósito próprio, que só muda quando alguma imagem muda. Nesse caso, as que
+  continuam iguais (confira pelo conteúdo) passam do depósito antigo para o novo, e só
+  as novas são baixadas. O antigo sai quando o novo está completo: sem internet logo
+  depois de atualizar, as figuras continuam aparecendo.
 - **A cópia guardada pode falhar ou travar**: o iPhone às vezes derruba o
   armazenamento de um app que ficou em segundo plano. Trate a cópia e a rede como
   duas tentativas independentes; basta uma dar certo para o app abrir.
