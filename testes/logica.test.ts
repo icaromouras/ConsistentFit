@@ -574,6 +574,23 @@ test("os treinos prontos chegam uma vez só, e o que foi excluído não volta", 
   assert.equal(comTudoDoApp({ ...d, prontos: undefined }).salvos.length, ids.length);
 });
 
+test("um treino pronto novo entra no lugar dele, e o que a pessoa excluiu continua fora", () => {
+  const d = comTudoDoApp(VAZIO);
+  const meu: TreinoSalvo = { id: "m", cat: "peito", nome: "Peito 1", texto: "PEITO\n- Supino" };
+  // como era antes do C e do D, com o A excluído e um treino da pessoa no começo
+  const daqui = (...ids: string[]) => ids.map((id) => (id === "m" ? meu : pronto(d, id)));
+  const antes = {
+    ...d, prontos: ["app-ski-a", "app-ski-b", "app-ski-bosu", "app-ski-montanha"],
+    salvos: daqui("m", "app-ski-b", "app-ski-bosu", "app-ski-montanha"),
+  };
+  const depois = comTudoDoApp(antes);
+  assert.deepEqual(depois.salvos, daqui("m", "app-ski-b", "app-ski-c", "app-ski-d", "app-ski-bosu", "app-ski-montanha"));
+  assert.deepEqual(prontosExcluidos(depois.salvos).map((t) => t.id), ["app-ski-a"]);
+  assert.equal(comTudoDoApp(depois), depois);
+  // sem nenhum dos que viriam depois dele, vai para o fim
+  assert.deepEqual(comTudoDoApp({ ...antes, salvos: daqui("app-ski-b", "m") }).salvos, daqui("app-ski-b", "m", "app-ski-c", "app-ski-d"));
+});
+
 test("um treino pronto excluído volta quando a pessoa pede, como veio e no mesmo lugar", () => {
   const d = comTudoDoApp(VAZIO);
   const meu: TreinoSalvo = { id: "m", cat: "peito", nome: "Peito 1", texto: "PEITO\n- Supino" };
@@ -585,7 +602,7 @@ test("um treino pronto excluído volta quando a pessoa pede, como veio e no mesm
   // dois toques seguidos não repetem o treino
   assert.equal(trazerPronto(volta, "app-ski-a"), volta);
   // todos excluídos e trazidos fora de ordem: ficam na ordem em que vieram
-  const ids = ["app-ski-montanha", "app-ski-a", "app-ski-bosu", "app-ski-b"];
+  const ids = ["app-ski-montanha", "app-ski-c", "app-ski-a", "app-ski-d", "app-ski-bosu", "app-ski-b"];
   assert.deepEqual(ids.reduce<Dados>((x, id) => trazerPronto(x, id), { ...d, salvos: [] }).salvos, d.salvos);
 });
 
@@ -608,7 +625,9 @@ test("os treinos prontos só têm exercício do catálogo, com séries, e cada l
     assert.equal(tirarTreino(junto, s), "PEITO\n- Supino");
   }
   const tipos = (id: string) => tiposDoTreino(pronto(d, id).texto, achar);
-  assert.deepEqual(["app-ski-a", "app-ski-b", "app-ski-bosu", "app-ski-montanha"].map(tipos), [["f", "c"], ["f"], [], []]);
+  assert.deepEqual(["app-ski-a", "app-ski-b", "app-ski-c", "app-ski-d"].map(tipos), [["f", "c"], ["f"], ["f", "c"], ["f", "c"]]);
+  // os dois que só complementam não marcam o dia
+  assert.deepEqual(["app-ski-bosu", "app-ski-montanha"].map(tipos), [[], []]);
 });
 
 test("os treinos prontos usam o nome que a pessoa deu a cada exercício", () => {

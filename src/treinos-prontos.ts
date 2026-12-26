@@ -77,6 +77,72 @@ SEMANA A SEMANA
 Aqui, a qualidade do movimento vale mais que a carga. Deixe de 48 a 72 horas entre os treinos de perna.`,
   },
   {
+    id: "app-ski-c", cat: "combinado", nome: "Ski C: força e resistência",
+    texto: `AQUECIMENTO
+- marcha-acelerada — 2 min
+- mobilizacao-tornozelo — 8 de cada lado
+- agachamento-sem-carga — 8
+- subida-frontal-pausa — 6 por perna, sem a pausa
+Antes do primeiro exercício, ensaie o movimento sem carga.
+
+MEMBROS INFERIORES
+- agachamento-uma-e-meia — 3x6 · desça em 3 s · descanso 90 s
+- subida-frontal-pausa — 3x8 por perna · pare 2 s em cima, desça em 3 s · descanso 75 s
+- ponte-caminhada-calcanhares — 2x5 · ida e volta contam 1 · descanso 75 s
+- extensora-unilateral — 2x10 por perna · volte em 3 s, com carga leve no começo · descanso 60 s
+
+CORE
+- marcha-halter-um-lado — 3x25 s de cada lado · descanso 45 s
+
+MEMBROS INFERIORES
+- afundo-isometrico — 2x20 a 30 s por perna · comece com 20 s · descanso 60 s
+
+SEMANA A SEMANA
+1ª semana: C e D, com até 2 séries de cada, carga leve e o menor tempo.
+2ª semana: C e D com todas as séries e a mesma carga.
+3ª semana: A e B, com as cargas que você já conhece.
+4ª semana: C e D. Se o movimento estiver firme e sobrarem 2 repetições, aumente a carga de um exercício.
+5ª semana: C e D leves, com 1 ou 2 séries de cada.
+A cada semana, um treino de força (A ou C) e um de coordenação (B ou D), com 48 a 72 horas entre eles.
+Só tem 20 minutos? Faça o aquecimento e 2 séries dos três primeiros exercícios.
+Nos exercícios por lado, comece pelo menos firme e faça os dois antes de descansar.
+Pare se sentir dor na articulação, inchaço ou o joelho falseando.`,
+  },
+  {
+    id: "app-ski-d", cat: "combinado", nome: "Ski D: ritmo e equilíbrio",
+    texto: `AQUECIMENTO
+- marcha-acelerada — 2 min
+- mobilizacao-tornozelo — 8 de cada lado
+- agachamento-sem-carga — 8, curtos
+- deslocamento-lateral — 6 passos para cada lado
+Depois, faça duas passagens lentas dos dois primeiros exercícios.
+
+EQUILÍBRIO E AGILIDADE
+- descida-rapida-atletica — 3x5 · pare 2 s · descanso 45 s
+- dois-passos-laterais — 3x4 de cada lado · pare 2 s · descanso 60 s
+- equilibrio-tres-direcoes — 2x3 voltas por perna · descanso 45 s
+
+COSTAS
+- remada-unilateral-semiagachamento — 3x10 por braço · volte em 2 s · descanso 60 s
+
+CORE
+- dead-bug-bola — 2x6 de cada lado · solte o ar ao esticar · descanso 45 s
+
+EQUILÍBRIO E AGILIDADE
+- toques-alternados-step — 5x30 s · esforço de 6 a 7 em 10 · 45 s de marcha leve entre as rodadas
+
+SEMANA A SEMANA
+1ª semana: C e D, com até 2 séries de cada, carga leve e 3 rodadas no step.
+2ª semana: C e D com todas as séries e a mesma carga.
+3ª semana: A e B. Para evitar saltos, faça o D no lugar do B.
+4ª semana: C e D, como na 2ª semana.
+5ª semana: C e D leves, com 1 ou 2 séries de cada e 2 rodadas no step.
+A cada semana, um treino de força (A ou C) e um de coordenação (B ou D), com 48 a 72 horas entre eles.
+Só tem 20 minutos? Faça o aquecimento e 2 séries dos dois primeiros exercícios e da remada.
+Nos exercícios por lado, comece pelo menos firme e faça os dois antes de descansar.
+Pare se sentir dor na articulação, inchaço ou o joelho falseando.`,
+  },
+  {
     id: "app-ski-bosu", cat: "combinado", nome: "Ski extra: equilíbrio no BOSU",
     texto: `BOSU (OPCIONAL)
 - equilibrio-bosu — 2x30 s de cada lado
@@ -113,6 +179,14 @@ function comNomes(texto: string, nomeDe: (id: string) => string): string {
   }).join("\n");
 }
 
+/** A lista com o treino no lugar dele entre os do app: antes do próximo deles que ainda está nela. */
+function comTreino(salvos: TreinoSalvo[], treino: TreinoSalvo): TreinoSalvo[] {
+  const seguintes = new Set(PRONTOS.slice(PRONTOS.findIndex((t) => t.id === treino.id) + 1).map((t) => t.id));
+  const i = salvos.findIndex((s) => seguintes.has(s.id));
+  const onde = i < 0 ? salvos.length : i;
+  return [...salvos.slice(0, onde), treino, ...salvos.slice(onde)];
+}
+
 function comTreinosProntos(dados: Dados): Dados {
   // um backup que passou por uma versão antiga do app perde a lista, mas não os treinos
   const entregues = new Set([...(dados.prontos ?? []), ...dados.salvos.map((s) => s.id)]);
@@ -121,7 +195,7 @@ function comTreinosProntos(dados: Dados): Dados {
   const nomeDe = nomesNoCatalogo(dados.exercicios);
   return {
     ...dados,
-    salvos: [...dados.salvos, ...novos.map((t) => ({ ...t, texto: comNomes(t.texto, nomeDe) }))],
+    salvos: novos.map((t) => ({ ...t, texto: comNomes(t.texto, nomeDe) })).reduce(comTreino, dados.salvos),
     prontos: PRONTOS.map((t) => t.id),
   };
 }
@@ -137,9 +211,6 @@ export const prontosExcluidos = (salvos: TreinoSalvo[]): TreinoSalvo[] =>
 export function trazerPronto(dados: Dados, id: string): Dados {
   const treino = prontosExcluidos(dados.salvos).find((t) => t.id === id);
   if (!treino) return dados;
-  const seguintes = new Set(PRONTOS.slice(PRONTOS.indexOf(treino) + 1).map((t) => t.id));
-  const i = dados.salvos.findIndex((s) => seguintes.has(s.id));
-  const onde = i < 0 ? dados.salvos.length : i;
   const texto = comNomes(treino.texto, nomesNoCatalogo(dados.exercicios));
-  return { ...dados, salvos: [...dados.salvos.slice(0, onde), { ...treino, texto }, ...dados.salvos.slice(onde)] };
+  return { ...dados, salvos: comTreino(dados.salvos, { ...treino, texto }) };
 }

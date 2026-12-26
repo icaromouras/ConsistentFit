@@ -699,14 +699,15 @@ Na ficha (§6) e no cartão do catálogo, embaixo do peso:
 Quem já usava o app começa com uma anotação por exercício: antes só a última era guardada.
 
 ### 7.4 Treinos que vêm com o app
-Quatro treinos de preparação para o ski, em **Combinado**: força e controle, potência e
-equilíbrio, um extra no BOSU e um aquecimento para a montanha (`src/treinos-prontos.ts`).
-Trazem séries, descanso e cadência em cada linha e, no fim, uma progressão por semana,
-sem datas.
+Seis treinos de preparação para o ski, em **Combinado**: dois de força (A e C), dois de
+equilíbrio e agilidade (B e D), um extra no BOSU e um aquecimento para a montanha
+(`src/treinos-prontos.ts`). Trazem séries, descanso e cadência em cada linha e, no fim,
+uma progressão por semana, sem datas.
 
 - **Entrega** como a dos exercícios (§7.2): ao abrir, ao importar e depois de "apagar
   tudo", uma vez só por treino. `prontos` guarda os ids já entregues: o que a pessoa
-  excluir não volta sozinho, e o que ela mudar não é refeito.
+  excluir não volta sozinho, e o que ela mudar não é refeito. Um treino que o app ganhar
+  depois entra no lugar dele entre os do app (o C logo depois do B), não no fim da lista.
 - **Excluiu sem querer?** Enquanto faltar algum, o fim da lista de treinos mostra
   `1 treino do app excluído`, fechado para não incomodar quem excluiu de propósito.
   Aberto, cada um tem `Trazer de volta`: ele volta como veio, no lugar dele entre os
