@@ -617,7 +617,7 @@ Na importação, só aceite `data:image/(jpeg|png|webp);base64,…` — o valor 
 `<img src>`; `svg` fica de fora de propósito.
 
 ### 7.2 Exercícios que vêm com o app
-São 244, em todas as áreas: polia, polia dupla, smith, halteres, barra, máquinas,
+São 261, em todas as áreas: polia, polia dupla, smith, halteres, barra, máquinas,
 TRX, BOSU, peso do corpo, equilíbrio e mobilidade. Cada um tem id fixo, área, subgrupo, nome, **outros
 nomes** pelos quais é conhecido, o texto de como executar (a primeira frase diz a
 posição ou o ajuste: altura da polia, ângulo do banco) e duas imagens, início e fim,
@@ -888,7 +888,7 @@ exercícios à parte. Guarda tudo na instalação, menos as imagens, e atende as
   `cache: "no-cache"`, senão valem os 10 minutos de cache do GitHub Pages.
 - **O resto vem do que está guardado**: os nomes levam o conteúdo (hash), então a
   cópia nunca está velha.
-- **As imagens dos exercícios** (uns 9 MB) são baixadas em segundo plano, quatro por
+- **As imagens dos exercícios** (uns 12 MB) são baixadas em segundo plano, quatro por
   vez, segundos depois de o app abrir; interrompido, continua na próxima vez. Ficam
   num depósito próprio, que só muda quando alguma imagem muda: versão nova do app não
   baixa tudo de novo.

@@ -80,8 +80,8 @@ export class Aparelhos{
   barras({y=1.15,x=.28,z0=-.45,z1=.45}={}){for(const s of[-1,1]){this.cil([s*x,y,z0],[s*x,y,z1],.0205,mat.cromado);for(const z of[z0+.03,z1-.03])this.caixa([s*(x+.03),y/2,z],[.05,y,.05],mat.aco);this.caixa([s*(x+.03),.025,0],[.07,.05,z1-z0+.18],mat.escuro);this.pts.push(V(s*(x+.06),0,z0-.09),V(s*(x+.06),0,z1+.09));}}
   /** suporte da barra livre: dois postes com ganchos */
   suporte({x=.58,z=0,y=1.1,h}={}){for(const s of[-1,1]){this.caixa([s*x,(h??y+.10)/2,z],[.06,h??y+.10,.06],mat.aco);this.caixa([s*x,.03,z],[.08,.06,.62],mat.escuro);this.caixa([s*x,y-.03,z+.055],[.05,.03,.09],mat.carro);this.caixa([s*x,y,z+.095],[.05,.07,.018],mat.carro);this.pts.push(V(s*x,h??y+.10,z),V(s*x,0,z+.3),V(s*x,0,z-.3));}}
-  /** bola suíça */
-  suica({x=0,z=0,r=.32}={}){const b=this.poe(new THREE.SphereGeometry(r,56,40),mat.bola);b.position.set(x,r-.004,z);this.pts.push(V(x,r*2,z),V(x,0,z+r),V(x+r,r,z));return b;}
+  /** bola suíça: no chão, ou com o centro na altura `y` */
+  suica({x=0,z=0,r=.32,y}={}){const b=this.poe(new THREE.SphereGeometry(r,56,40),mat.bola),c=y??r-.004;b.position.set(x,c,z);if(y===undefined)this.pts.push(V(x,r*2,z),V(x,0,z+r),V(x+r,r,z));else this.pts.push(V(x,c+r,z),V(x+r,c,z));return b;}
   /** barra EZ: `u` é o lado para onde a curva sobe */
   barraEZ(c,u=[0,1,0],{comp=.60,disco=.115}={}){c=v(c);const U=v(u).normalize(),w=(x,k)=>c.clone().add(V(x,0,0)).addScaledVector(U,k);for(const s of[-1,1]){const l=[[0,.026],[.035,.026],[.115,-.022],[.20,.030],[.275,0],[comp,0]];for(let i=0;i<l.length-1;i++){const a=w(s*l[i][0],l[i][1]),b=w(s*l[i+1][0],l[i+1][1]);this.cil(a,b,.0145,mat.cromado);this.bola(b,.0146,mat.cromado);}this.cil(w(s*(comp-.17),0),w(s*(comp-.11),0),disco,mat.disco,disco,34);this.cil(w(s*(comp-.18),0),w(s*(comp-.10),0),.027,mat.aco);this.pts.push(w(s*comp,0));}}
   /** fita de suspensão (TRX), da mão até o gancho em `o` */
@@ -100,8 +100,8 @@ export class Aparelhos{
     const a=p,b=onda(t0),db=onda(t0+.02).sub(onda(t0-.02)).multiplyScalar(t0/.04*.9),da=G0.clone().multiplyScalar(a.distanceTo(b)*1.1);
     for(let i=1;i<=n;i++){const s=i/n;if(s>=t0){L.push(onda(s));continue;}const u=s/t0,u2=u*u,u3=u2*u;L.push(a.clone().multiplyScalar(2*u3-3*u2+1).addScaledVector(da,u3-2*u2+u).addScaledVector(b,3*u2-2*u3).addScaledVector(db,u3-u2));}
     this.poe(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(L),240,r,12),mat.corda);this.cil(p.clone().addScaledVector(G0,-.09),p.clone().addScaledVector(G0,.07),.0215,mat.preto);}
-  /** linha marcada no chão, ao longo de z */
-  linha({x=0,z=0,comp=1.3,larg=.05}={}){this.caixa([x,.002,z],[larg,.004,comp],mat.fita);this.pts.push(V(x,0,z+comp/2),V(x,0,z-comp/2));}
+  /** linha marcada no chão, ao longo de z ou girada `giro` graus em volta do centro dela */
+  linha({x=0,z=0,comp=1.3,larg=.05,giro=0}={}){const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,giro*G,0));this.caixa([x,.002,z],[larg,.004,comp],mat.fita,q);for(const k of[1,-1])this.pts.push(V(0,0,k*comp/2).applyQuaternion(q).add(V(x,0,z)));}
   /** banco reto e estreito, com quatro pés nas pontas: sobra espaço embaixo dele */
   bancoLivre({x=0,z=0,alt=.45,comp=1.1,larg=.28}={}){this.almofada([x,alt-.0375,z],[larg,.075,comp],mat.estofado);for(const a of[-1,1]){const w=z+a*(comp/2-.24);this.caixa([x,alt-.09,w],[larg-.02,.035,.045],mat.escuro);for(const b of[-1,1]){this.cil([x+b*(larg/2-.03),alt-.09,w],[x+b*(larg/2-.01),0,w],.017,mat.aco);}}this.pts.push(V(x+larg/2,0,z+comp/2),V(x+larg/2,alt,z+comp/2));}
   /** bota de ski sobre o pé e a canela, na pose em que o boneco está; a sola tem .03 */
@@ -109,5 +109,7 @@ export class Aparelhos{
     this.almofada(w(0,-.098,.055),[.108,.035,.335],mat.preto,q,.04);this.almofada(w(0,-.045,.055),[.112,.085,.315],mat.bota,q,.045);this.almofada(w(0,.008,.045),[.100,.06,.20],mat.bota,q,.04);
     this.cil(a.clone().addScaledVector(d,-.03),a.clone().addScaledVector(d,.245),.071,mat.bota,.077,30);this.cil(a.clone().addScaledVector(d,.243),a.clone().addScaledVector(d,.262),.071,mat.preto,.069,30);
     const lado=V(1,0,0).applyQuaternion(q),f=lado.clone().cross(d).normalize(),qc=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(d.clone().cross(f),d,f));for(const k of[.06,.125,.19]){const c=a.clone().addScaledVector(d,k).addScaledVector(f,.074);this.caixa(c,[.085,.016,.016],mat.cromado,qc);}for(const k of[.09,.15])this.caixa(w(0,-.012-.02*(k>.1),k),[.108,.016,.014],mat.cromado,q);}
+  /** caneleira de peso, com a fita que fecha */
+  tornozeleira(b,s){const a=b.mundoP("foot."+s),d=b.mundoP("lowerleg01."+s).sub(a).normalize(),w=(k)=>a.clone().addScaledVector(d,k);this.cil(w(.012),w(.108),.060,mat.preto,.064,30);this.cil(w(.046),w(.074),.0635,mat.carro,.0645,30);}
   caneleira(b,s,orig){const a=b.mundoP("foot."+s),j=b.mundoP("lowerleg01."+s);const d=j.clone().sub(a).normalize();const c=a.clone().addScaledVector(d,.05);this.cil(c.clone().addScaledVector(d,-.03),c.clone().addScaledVector(d,.035),.056,mat.preto,.058);const o=v(orig).sub(c).normalize();const an=c.clone().addScaledVector(o,.075);this.bola(an,.013,mat.cromado);this.cabo(an,orig);}
 }
