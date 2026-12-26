@@ -78,12 +78,21 @@ async function aproveitar(url) {
   }
 }
 
+/** A que uma versão anterior guardou, mesmo que tenha mudado: sem internet, é melhor que nenhuma. */
+async function aDeAntes(url) {
+  for (const nome of await deAntes()) {
+    const r = await guardado(url, nome);
+    if (r) return r;
+  }
+}
+
 async function imagem(pedido) {
   const copia = guardado(pedido, CACHE_IMAGENS).then((r) => r ?? aproveitar(pedido.url)).catch(() => undefined);
   const pronta = await Promise.race([copia, espera()]);
   if (pronta) return pronta;
   // o nome não muda quando a imagem muda: "no-cache" confere com o servidor
-  return fetch(pedido.url, { cache: "no-cache" }).catch(async (erro) => (await copia) ?? Promise.reject(erro));
+  return fetch(pedido.url, { cache: "no-cache" })
+    .catch(async (erro) => (await copia) ?? (await aDeAntes(pedido.url)) ?? Promise.reject(erro));
 }
 
 /** Guarda as imagens que ainda faltam, poucas de cada vez. Interrompido, continua na próxima abertura. */
