@@ -1,4 +1,5 @@
-// node fotografar.mjs [ids separados por vírgula]  ->  saida/<id>-1.png e saida/<id>-2.png
+// node fotografar.mjs [ids separados por vírgula] [quadros]  ->  saida/<id>-1.png, -2.png e -m.png
+// quadros: 1 (início), 2 (fim) e m (o fim sem etiquetas, para a miniatura); sem dizer, os três
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -23,10 +24,11 @@ await pagina.waitForFunction(() => window.pronto, null, { timeout: 60_000 });
 
 fs.mkdirSync(path.join(raiz, "saida"), { recursive: true });
 const ids = process.argv[2]?.split(",") ?? await pagina.evaluate(() => window.ids);
+const quadros = process.argv[3]?.split(",") ?? ["1", "2", "m"];
 for (const id of ids) {
-  for (const t of [0, 1]) {
-    const { w, h } = await pagina.evaluate(([i, t]) => window.quadro(i, t), [id, t]);
-    await pagina.screenshot({ path: path.join(raiz, "saida", `${id}-${t + 1}.png`), clip: { x: 0, y: 0, width: w, height: h } });
+  for (const q of quadros) {
+    const { w, h } = await pagina.evaluate(([i, q]) => window.quadro(i, q === "1" ? 0 : 1, q === "m"), [id, q]);
+    await pagina.screenshot({ path: path.join(raiz, "saida", `${id}-${q}.png`), clip: { x: 0, y: 0, width: w, height: h } });
   }
   console.log(id);
 }

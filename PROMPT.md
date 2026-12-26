@@ -667,9 +667,10 @@ outra, e trate como um só os que dizem o mesmo ("Dorsal" e "DORSAL (latíssimo)
 execução (§6) e no cartão de edição. Lá, `Tirar estas imagens` e `Usar as imagens do
 app` as ligam e desligam em qualquer exercício que o app reconheça, tenha ele foto da
 pessoa ou não; só pergunte antes se o nome não for reconhecido, porque aí elas não
-voltam. Tocar abre o visor. Na miniatura da lista, quem está deitado aparece inteiro.
-Elas não contam no limite de fotos nem entram no backup: o exercício guarda só o
-`modelo`, que na importação precisa ser um id conhecido.
+voltam. Tocar abre o visor. Na miniatura da lista, quem está deitado aparece inteiro,
+e as etiquetas e os ângulos ficam de fora: ali não daria para ler. As imagens não
+contam no limite de fotos nem entram no backup: o exercício guarda só o `modelo`,
+que na importação precisa ser um id conhecido.
 
 ### 7.3 Histórico de carga
 Cada carga fica guardada com o **dia em que foi usada**: `carga` e `cargaEm` são a mais

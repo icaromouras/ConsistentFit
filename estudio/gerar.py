@@ -82,12 +82,14 @@ def main():
     IMAGENS.mkdir(parents=True, exist_ok=True)
     ts = CABECALHO
     for i in itens:
-        novas = [AQUI / "saida" / f"{i['id']}-{q}.png" for q in (1, 2)]
-        if all(n.exists() for n in novas):
-            for q, n in enumerate(novas, 1):
-                im = Image.open(n).convert("RGB")
-                im.save(IMAGENS / f"{i['id']}-{q}.webp", quality=80, method=6)
-            miniatura(im).save(IMAGENS / f"{i['id']}-m.webp", quality=76, method=6)
+        for q in "12m":
+            nova = AQUI / "saida" / f"{i['id']}-{q}.png"
+            if nova.exists():
+                im = Image.open(nova).convert("RGB")
+                if q == "m":
+                    miniatura(im).save(IMAGENS / f"{i['id']}-m.webp", quality=76, method=6)
+                else:
+                    im.save(IMAGENS / f"{i['id']}-{q}.webp", quality=80, method=6)
         with Image.open(IMAGENS / f"{i['id']}-1.webp") as im:
             prop = round(im.width / im.height, 3)
         j = {k: json.dumps(v, ensure_ascii=False) for k, v in i.items()}
